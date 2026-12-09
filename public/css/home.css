@@ -1,0 +1,7 @@
+.judul-bagian { font-size:20px; margin-top:0; }
+.grid-produk { display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:16px; }
+.kartu-produk { display:block; overflow:hidden; background:#ffffff; border:1px solid var(--garis); border-radius:12px; color:var(--teks); text-decoration:none; }
+.kartu-produk:hover { border-color:var(--utama); }
+.kartu-produk img { display:block; width:100%; aspect-ratio:1; object-fit:cover; }
+.kartu-isi { display:flex; flex-direction:column; gap:3px; padding:10px 12px; }
+.kartu-isi small, .kosong { color:var(--abu); }

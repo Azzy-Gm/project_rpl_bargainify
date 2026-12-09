@@ -1,0 +1,22 @@
+.header { position:sticky; top:0; z-index:10; display:grid; grid-template-columns:1fr minmax(0,560px) 1fr; align-items:center; gap:16px; padding:10px 20px; background:#fff; border-bottom:1px solid var(--garis); }
+.logo img { display:block; height:36px; max-width:100%; }
+.header-tengah { display:flex; align-items:center; gap:10px; }
+.header-kanan { display:flex; justify-content:flex-end; align-items:center; gap:10px; }
+.search { flex:1; display:flex; min-width:0; }
+.search input { border-radius:20px 0 0 20px; min-width:0; }
+.search button { padding:0 16px; border:0; border-radius:0 20px 20px 0; background:var(--utama); color:#fff; }
+.tombol-ikon, .avatar { flex:none; width:40px; height:40px; display:grid; place-items:center; padding:0; border:0; border-radius:50%; background:var(--utama-muda); color:var(--utama); }
+.avatar img { width:40px; height:40px; border-radius:50%; object-fit:cover; }
+.dropdown { position:relative; }
+.dropdown-menu { position:absolute; right:0; top:48px; width:230px; padding:8px; background:#fff; border:1px solid var(--garis); border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+.dropdown-judul { margin:4px 8px 8px; font-weight:700; overflow-wrap:anywhere; }
+.dropdown-kosong { margin:8px; color:var(--abu); font-size:14px; }
+.dropdown-item { width:100%; text-align:left; padding:9px 8px; border:0; border-radius:8px; background:none; }
+.dropdown-item:hover { background:var(--latar); }
+.dropdown-item.bahaya { color:var(--bahaya); }
+.konten { max-width:1100px; margin:0 auto; padding:24px 16px; }
+@media (max-width:700px) {
+    .header { grid-template-columns:1fr auto; padding:10px 16px; }
+    .header-tengah { grid-column:1 / -1; grid-row:2; }
+    .header-kanan { grid-column:2; grid-row:1; }
+}
