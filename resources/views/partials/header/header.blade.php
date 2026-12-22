@@ -1,7 +1,7 @@
 {{-- Susunan header: kiri = logo, tengah = home + search, kanan = notifikasi + profil --}}
 <header class="header">
     <div class="header-kiri">
-        @include('partials.header.logo')
+        @include('partials.icons.home')
     </div>
     <div class="header-tengah">
         @include('partials.header.home-link')

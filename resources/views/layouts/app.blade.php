@@ -1,27 +1,24 @@
-{{-- Kerangka halaman setelah login --}}
-<!DOCTYPE html>
+<!doctype html>
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
+    <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title', 'Home') - Bargainify</title>
-    <link rel="stylesheet" href="{{ asset('css/base.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/header.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/modal.css') }}">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>@yield('title', 'PasarKembali')</title>
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
     @stack('styles')
 </head>
 <body>
-    @include('partials.header.header')
-
-    <main class="konten">
-        @include('partials.alert')
-        @yield('content')
-    </main>
-
-    @include('partials.modals.edit-profil')
-    @include('partials.modals.hapus-akun')
-
-    <script src="{{ asset('js/app.js') }}"></script>
-    @stack('scripts')
+@if(session()->has('user'))
+    @include('partials.header')
+    <div class="app-shell">
+        <main class="main-content">@yield('content')</main>
+        @include('partials.sidebar')
+    </div>
+@else
+    @yield('auth-content')
+@endif
+<script src="{{ asset('js/app.js') }}"></script>
+@stack('scripts')
 </body>
 </html>

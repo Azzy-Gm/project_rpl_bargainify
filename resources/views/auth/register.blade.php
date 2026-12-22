@@ -1,30 +1,22 @@
-@extends('layouts.auth')
-
-@section('title', 'Register')
-
-@section('content')
-    <h1>Buat Akun</h1>
-
-    <form method="POST" action="{{ route('register') }}">
+@extends('layouts.app')
+@section('title', 'Registrasi - BukanMarket')
+@section('auth-content')
+<div class="auth-page">
+    <form class="auth-card" method="POST" action="{{ route('register.store') }}">
         @csrf
-
-        <label for="name">Nama</label>
-        <input type="text" id="name" name="name" value="{{ old('name') }}" required autofocus>
-        @error('name') <p class="error">{{ $message }}</p> @enderror
-
-        <label for="email">Email</label>
-        <input type="email" id="email" name="email" value="{{ old('email') }}" required>
-        @error('email') <p class="error">{{ $message }}</p> @enderror
-
-        <label for="password">Password (minimal 8 karakter)</label>
-        <input type="password" id="password" name="password" minlength="8" required>
-        @error('password') <p class="error">{{ $message }}</p> @enderror
-
-        <label for="password_confirmation">Confirm Password</label>
-        <input type="password" id="password_confirmation" name="password_confirmation" minlength="8" required>
-
-        <button type="submit" class="btn btn-utama btn-penuh">Daftar</button>
+        <div class="brand auth-brand">Bukan<span>Market</span></div>
+        <p class="eyebrow">MARKETPLACE BARANG BEKAS</p>
+        <h1>Buat akun baru</h1>
+        <p class="muted">Semua data akun demo disimpan sementara di session.</p>
+        @if(session('success'))<div class="success">{{ session('success') }}</div>@endif
+        @if($errors->any())<div class="alert">{{ $errors->first() }}</div>@endif
+        <label>Nama<input name="name" value="{{ old('name') }}" autocomplete="name" required></label>
+        <label>Email<input type="email" name="email" value="{{ old('email') }}" autocomplete="email" required></label>
+        <label>Password<input type="password" name="password" minlength="6" autocomplete="new-password" required></label>
+        <label>No. Telepon<input name="phone" value="{{ old('phone') }}" inputmode="tel" pattern="[0-9+() -]{8,20}" placeholder="08xxxxxxxxxx" required></label>
+        <button class="primary-btn" type="submit">Daftar</button>
+        <p class="auth-switch">Sudah punya akun? <a href="{{ route('login') }}">Login</a></p>
     </form>
-
-    <p class="pindah">Sudah punya akun? <a href="{{ route('login') }}">Login</a></p>
+</div>
 @endsection
+@push('styles')<link rel="stylesheet" href="{{ asset('css/auth.css') }}">@endpush
