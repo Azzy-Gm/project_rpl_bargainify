@@ -1,5 +1,5 @@
 <header class="topbar">
-    <a class="brand" href="{{ route('home') }}">Bukan<span>Market</span></a>
+    <a class="brand" href="{{ route('home') }}"><span>Bargainify</span></a>
     <a class="home-icon" href="{{ route('home') }}" aria-label="Beranda" title="Beranda">@include('partials.icons.home')</a>
     <form class="search-form" action="{{ route('home') }}" method="GET">
         <input type="search" name="q" placeholder="Cari produk..." value="{{ request('q') }}">

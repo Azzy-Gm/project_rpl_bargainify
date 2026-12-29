@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Notifikasi - BukanMarket')
+@section('title', 'Notifikasi - Bargainify')
 @section('content')
 <div class="narrow-page notifications-page">
     <div class="page-heading"><div><p class="eyebrow">PEMBARUAN AKTIVITAS</p><h1>Notifikasi</h1></div><span class="role-chip">Mode {{ ucfirst(session('role')) }}</span></div>

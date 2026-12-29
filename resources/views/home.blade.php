@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Beranda - BukanMarket')
+@section('title', 'Beranda - Bargainify')
 @section('content')
 <section class="page-heading">
     <div><p class="eyebrow">TEMUKAN BARANG KEDUA YANG BERHARGA</p><h1>Rekomendasi</h1></div>

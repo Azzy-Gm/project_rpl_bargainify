@@ -1,10 +1,10 @@
 @extends('layouts.app')
-@section('title', 'Registrasi - BukanMarket')
+@section('title', 'Registrasi - Bargainify')
 @section('auth-content')
 <div class="auth-page">
     <form class="auth-card" method="POST" action="{{ route('register.store') }}">
         @csrf
-        <div class="brand auth-brand">Bukan<span>Market</span></div>
+        <div class="brand auth-brand"><span>Bargainify</span></div>
         <p class="eyebrow">MARKETPLACE BARANG BEKAS</p>
         <h1>Buat akun baru</h1>
         <p class="muted">Semua data akun demo disimpan sementara di session.</p>
