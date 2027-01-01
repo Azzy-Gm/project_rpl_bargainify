@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('product', function (Blueprint $table) {
             $table->id('prod_id');
-            $table->foreignId('seller_id')->constrained('user', 'user_id')->cascadeOnDelete();
+            $table->foreignId('seller_id')->constrained('users', 'user_id')->cascadeOnDelete();
             $table->string('nama', 150);
             $table->text('deskripsi');
             $table->decimal('harga', 12, 2);

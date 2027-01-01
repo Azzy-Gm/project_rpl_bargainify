@@ -1,15 +1,17 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Admin\AdminController;
+use App\Http\Controllers\AuthController;
 use App\Http\Controllers\MarketplaceController;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('login'));
 
-Route::get('/register', [MarketplaceController::class, 'register'])->name('register');
-Route::post('/register', [MarketplaceController::class, 'storeRegister'])->name('register.store');
-Route::get('/login', [MarketplaceController::class, 'login'])->name('login');
-Route::post('/login', [MarketplaceController::class, 'storeLogin'])->name('login.store');
-Route::post('/logout', [MarketplaceController::class, 'logout'])->name('logout');
+Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+Route::post('/register', [AuthController::class, 'register'])->name('register.store');
+Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+Route::post('/login', [AuthController::class, 'login'])->name('login.store');
+Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 Route::get('/home', [MarketplaceController::class, 'home'])->name('home');
 Route::post('/peran', [MarketplaceController::class, 'switchRole'])->name('role.switch');
@@ -36,3 +38,20 @@ Route::post('/pengiriman/{id}/diterima', [MarketplaceController::class, 'receive
 Route::get('/profil', [MarketplaceController::class, 'profile'])->name('profile');
 Route::post('/profil', [MarketplaceController::class, 'updateProfile'])->name('profile.update');
 Route::post('/profil/hapus-akun', [MarketplaceController::class, 'deleteAccount'])->name('profile.delete');
+
+Route::prefix('admin')->name('admin.')->middleware('auth')->group(function () {
+    Route::get('/', [AdminController::class, 'dashboard'])->name('dashboard');
+
+    Route::get('/products/{product}', [AdminController::class, 'showProduct'])->name('products.show');
+    Route::patch('/products/{product}/approve', [AdminController::class, 'approveProduct'])->name('products.approve');
+    Route::patch('/products/{product}/reject', [AdminController::class, 'rejectProduct'])->name('products.reject');
+
+    Route::get('/reports/{report}', [AdminController::class, 'showReport'])->name('reports.show');
+    Route::patch('/reports/{report}/resolve', [AdminController::class, 'resolveReport'])->name('reports.resolve');
+
+    Route::get('/transactions/{transaction}', [AdminController::class, 'showTransaction'])->name('transactions.show');
+    Route::patch('/transactions/{transaction}/complete', [AdminController::class, 'completeTransaction'])->name('transactions.complete');
+
+    Route::get('/users/{user}', [AdminController::class, 'showUser'])->name('users.show');
+    Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->name('users.destroy');
+});

@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('bids', function (Blueprint $table) {
             $table->id('bid_id');
             $table->foreignId('prod_id')->constrained('product', 'prod_id')->cascadeOnDelete();
-            $table->foreignId('buyer_id')->constrained('user', 'user_id')->cascadeOnDelete();
+            $table->foreignId('buyer_id')->constrained('users', 'user_id')->cascadeOnDelete();
             $table->decimal('nominal', 12, 2);
             $table->enum('sts_bid', ['pending', 'accepted', 'rejected', 'cancelled'])->default('pending');
             $table->timestamp('created_at')->useCurrent();

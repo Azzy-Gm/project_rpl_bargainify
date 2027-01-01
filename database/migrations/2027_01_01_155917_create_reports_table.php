@@ -11,8 +11,8 @@ return new class extends Migration
         Schema::create('reports', function (Blueprint $table) {
             $table->id('rep_id');
             $table->foreignId('trans_id')->constrained('transactions', 'trans_id')->cascadeOnDelete();
-            $table->foreignId('pel_id')->constrained('user', 'user_id')->cascadeOnDelete();
-            $table->foreignId('adm_id')->nullable()->constrained('user', 'user_id')->nullOnDelete();
+            $table->foreignId('pel_id')->constrained('users', 'user_id')->cascadeOnDelete();
+            $table->foreignId('adm_id')->nullable()->constrained('users', 'user_id')->nullOnDelete();
             $table->string('kategori', 100);
             $table->text('kronologi');
             $table->string('bfoto_laporan', 255)->nullable();

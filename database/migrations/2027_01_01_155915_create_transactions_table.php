@@ -11,8 +11,8 @@ return new class extends Migration
         Schema::create('transactions', function (Blueprint $table) {
             $table->id('trans_id');
             $table->foreignId('bid_id')->unique()->constrained('bids', 'bid_id')->cascadeOnDelete();
-            $table->foreignId('buyer_id')->constrained('user', 'user_id')->cascadeOnDelete();
-            $table->foreignId('seller_id')->constrained('user', 'user_id')->cascadeOnDelete();
+            $table->foreignId('buyer_id')->constrained('users', 'user_id')->cascadeOnDelete();
+            $table->foreignId('seller_id')->constrained('users', 'user_id')->cascadeOnDelete();
             $table->string('no_va', 50)->nullable();
             $table->decimal('total_byr', 12, 2);
             $table->timestamp('batas_byr');

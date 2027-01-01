@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('notifications', function (Blueprint $table) {
             $table->id('ntf_id');
-            $table->foreignId('user_id')->constrained('user', 'user_id')->cascadeOnDelete();
+            $table->foreignId('user_id')->constrained('users', 'user_id')->cascadeOnDelete();
             $table->foreignId('trans_id')->nullable()->constrained('transactions', 'trans_id')->nullOnDelete();
             $table->enum('tipe_ntf', ['bid', 'payment', 'shipment', 'report', 'system']);
             $table->string('judul', 150);
