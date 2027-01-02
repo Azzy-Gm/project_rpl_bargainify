@@ -55,37 +55,35 @@ class ReportController extends Controller
         $data = $request->validate([
             'kategori' => ['required', 'string', Rule::in(self::CATEGORIES)],
             'kronologi' => ['required', 'string', 'min:10', 'max:2000'],
-            'bfoto_laporan' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'bfoto_laporan' => ['nullable', 'array', 'max:5'],
+            'bfoto_laporan.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ], [
             'kategori.required' => 'Pilih kategori laporan.',
             'kategori.in' => 'Kategori laporan tidak valid.',
             'kronologi.required' => 'Deskripsi kronologi masalah wajib diisi.',
             'kronologi.min' => 'Kronologi minimal 10 karakter agar Admin dapat meninjau dengan jelas.',
-            'bfoto_laporan.image' => 'Bukti laporan harus berupa file gambar.',
-            'bfoto_laporan.mimes' => 'Format foto harus JPG, JPEG, PNG, atau WebP.',
-            'bfoto_laporan.max' => 'Ukuran foto maksimal 2 MB.',
+            'bfoto_laporan.array' => 'Format unggahan bukti foto tidak valid.',
+            'bfoto_laporan.max' => 'Maksimal 5 foto bukti laporan.',
+            'bfoto_laporan.*.image' => 'Setiap bukti laporan harus berupa file gambar.',
+            'bfoto_laporan.*.mimes' => 'Format foto harus JPG, JPEG, PNG, atau WebP.',
+            'bfoto_laporan.*.max' => 'Ukuran setiap foto maksimal 2 MB.',
         ]);
 
-        $photoPath = null;
-        if ($request->hasFile('bfoto_laporan')) {
-            $file = $request->file('bfoto_laporan');
-            $uploadDir = public_path('uploads/laporan');
-            if (! is_dir($uploadDir)) {
-                mkdir($uploadDir, 0755, true);
-            }
-            $filename = $file->hashName();
-            $file->move($uploadDir, $filename);
-            $photoPath = 'uploads/laporan/'.$filename;
+        $photoPaths = [];
+        foreach ($request->file('bfoto_laporan', []) as $file) {
+            $photoPaths[] = $file->store('reports', 'public');
         }
 
-        DB::transaction(function () use ($transaction, $data, $photoPath): void {
+        $storedEvidence = $photoPaths !== [] ? json_encode(array_values($photoPaths)) : null;
+
+        DB::transaction(function () use ($transaction, $data, $storedEvidence): void {
             $report = Report::create([
                 'trans_id' => $transaction->trans_id,
                 'pel_id' => Auth::id(),
                 'adm_id' => null,
                 'kategori' => $data['kategori'],
                 'kronologi' => $data['kronologi'],
-                'bfoto_laporan' => $photoPath,
+                'bfoto_laporan' => $storedEvidence,
                 'sts_laporan' => 'open',
                 'kep_admin' => null,
             ]);

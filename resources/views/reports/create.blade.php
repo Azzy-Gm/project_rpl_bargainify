@@ -3,7 +3,7 @@
 @section('content')
 @php
     $product = $transaction->bid?->product;
-    $thumb = $product?->images?->sortBy('urutan')->first()?->url_foto;
+    $thumbUrl = $product?->images?->sortBy('urutan')->first()?->url;
     $isBuyer = (int) auth()->id() === (int) $transaction->buyer_id;
 @endphp
 
@@ -35,8 +35,8 @@
 
         <div class="tx-product-summary">
             <div class="tx-thumb">
-                @if($thumb)
-                    <img src="{{ asset($thumb) }}" alt="{{ $product?->nama ?? 'Produk' }}">
+                @if($thumbUrl)
+                    <img src="{{ $thumbUrl }}" alt="{{ $product?->nama ?? 'Produk' }}">
                 @else
                     <span>Foto</span>
                 @endif
@@ -78,14 +78,16 @@
                 style="width:100%;border:1px solid #ddd8e6;border-radius:9px;padding:12px 13px;background:#fff;color:#24213a;font-size:14px"
             >{{ old('kronologi') }}</textarea>
 
-            <label for="bfoto_laporan">Bukti Foto / Lampiran (Opsional, JPG/PNG/WebP, maks 2 MB)</label>
+            <label for="bfoto_laporan">Bukti Foto / Lampiran (Opsional, maks. 5 foto, JPG/PNG/WebP, maks 2 MB/foto)</label>
             <input
                 id="bfoto_laporan"
                 type="file"
-                name="bfoto_laporan"
+                name="bfoto_laporan[]"
                 accept="image/jpeg,image/png,image/webp"
+                multiple
                 style="height:auto;padding:10px 12px"
             >
+            <div id="reportPhotosPreview" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:4px" hidden></div>
 
             <p class="tx-hint">
                 Setelah dikirim, laporan akan berstatus <strong>Open</strong> dan seluruh Admin akan menerima notifikasi untuk segera meninjau transaksi ini.
@@ -125,4 +127,35 @@
 
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/transaction.css') }}">
+@endpush
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const input = document.getElementById('bfoto_laporan');
+    const preview = document.getElementById('reportPhotosPreview');
+    if (!input || !preview) return;
+
+    input.addEventListener('change', () => {
+        preview.innerHTML = '';
+        const files = Array.from(input.files || []);
+        if (files.length === 0) {
+            preview.hidden = true;
+            return;
+        }
+        if (files.length > 5) {
+            alert('Maksimal 5 foto bukti laporan yang dapat diunggah.');
+        }
+        files.slice(0, 5).forEach((file) => {
+            if (!file.type.startsWith('image/')) return;
+            const img = document.createElement('img');
+            img.src = URL.createObjectURL(file);
+            img.alt = file.name;
+            img.style.cssText = 'width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:10px;border:1px solid #ddd8e6';
+            img.onload = () => URL.revokeObjectURL(img.src);
+            preview.appendChild(img);
+        });
+        preview.hidden = preview.children.length === 0;
+    });
+});
+</script>
 @endpush

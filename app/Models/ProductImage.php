@@ -37,4 +37,25 @@ class ProductImage extends Model
     {
         return $this->belongsTo(Product::class, 'prod_id', 'prod_id');
     }
+
+    public function getUrlAttribute(): string
+    {
+        $path = ltrim((string) $this->url_foto, '/');
+
+        if ($path === '') {
+            return '';
+        }
+
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+            return $path;
+        }
+
+        if (str_starts_with($path, 'uploads/')) {
+            return asset($path);
+        }
+
+        $normalized = ltrim((string) preg_replace('#^storage/#', '', $path), '/');
+
+        return asset('storage/'.$normalized);
+    }
 }

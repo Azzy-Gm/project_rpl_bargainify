@@ -4,11 +4,11 @@
 <div class="detail-grid">
     <section class="gallery-column">
         @php
-            $thumb = $product->images->sortBy('urutan')->first()?->url_foto;
+            $thumbUrl = $product->images->sortBy('urutan')->first()?->url;
         @endphp
         <div class="hero-photo">
-            @if($thumb)
-                <img class="product-image" src="{{ asset($thumb) }}" alt="{{ $product->nama }}">
+            @if($thumbUrl)
+                <img class="product-image" src="{{ $thumbUrl }}" alt="{{ $product->nama }}">
             @else
                 <span>Foto Produk</span>
             @endif

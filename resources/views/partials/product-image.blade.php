@@ -1,12 +1,12 @@
 @php
     $isModel = is_object($product);
-    $photo = $isModel
-        ? ($product->relationLoaded('images') ? $product->images->sortBy('urutan')->first()?->url_foto : null)
-        : ($product['photo'] ?? null);
+    $photoUrl = $isModel
+        ? ($product->relationLoaded('images') ? $product->images->sortBy('urutan')->first()?->url : null)
+        : (!empty($product['photo']) ? asset($product['photo']) : null);
     $altName = $isModel ? $product->nama : ($product['name'] ?? 'Produk');
 @endphp
-@if(!empty($photo))
-    <img class="product-image" src="{{ asset($photo) }}" alt="{{ $altName }}">
+@if(!empty($photoUrl))
+    <img class="product-image" src="{{ $photoUrl }}" alt="{{ $altName }}">
 @else
     <span>Belum ada foto</span>
 @endif

@@ -4,22 +4,33 @@
 <div class="detail-grid">
     <section class="gallery-column">
         @php
-            $images = $product->images->sortBy('urutan');
-            $mainPhoto = $images->first()?->url_foto;
+            $images = $product->images->sortBy('urutan')->values();
+            $imageUrls = $images->map(fn ($img) => $img->url)->values();
         @endphp
-        <div class="hero-photo">
-            @if($mainPhoto)
-                <img class="product-image" src="{{ asset($mainPhoto) }}" alt="{{ $product->nama }}">
+        <div class="carousel-stage" id="productCarousel" data-images='@json($imageUrls)'>
+            @if($imageUrls->isNotEmpty())
+                <img class="carousel-main-img" id="carouselMainImg" src="{{ $imageUrls->first() }}" alt="{{ $product->nama }}">
+                @if($imageUrls->count() > 1)
+                    <button type="button" class="carousel-arrow carousel-prev" id="carouselPrev" aria-label="Foto sebelumnya">&lsaquo;</button>
+                    <button type="button" class="carousel-arrow carousel-next" id="carouselNext" aria-label="Foto berikutnya">&rsaquo;</button>
+                    <span class="carousel-counter" id="carouselCounter">1 / {{ $imageUrls->count() }}</span>
+                @endif
             @else
-                <span>Belum ada foto</span>
+                <span class="carousel-placeholder">Belum ada foto</span>
             @endif
         </div>
-        @if($images->count() > 1)
-            <div class="thumb-row">
-                @foreach($images as $img)
-                    <div>
-                        <img class="product-image" src="{{ asset($img->url_foto) }}" alt="{{ $product->nama }}">
-                    </div>
+
+        @if($imageUrls->count() > 1)
+            <div class="carousel-thumbs" id="carouselThumbs">
+                @foreach($imageUrls as $index => $url)
+                    <button
+                        type="button"
+                        class="carousel-thumb {{ $index === 0 ? 'is-active' : '' }}"
+                        data-index="{{ $index }}"
+                        aria-label="Lihat foto {{ $index + 1 }}"
+                    >
+                        <img src="{{ $url }}" alt="{{ $product->nama }} foto {{ $index + 1 }}">
+                    </button>
                 @endforeach
             </div>
         @endif
@@ -376,6 +387,46 @@ document.addEventListener('DOMContentLoaded', () => {
             document.querySelectorAll('.modal-backdrop:not([hidden])').forEach(closeModal);
         }
     });
+
+    const carousel = document.getElementById('productCarousel');
+    if (carousel) {
+        let images = [];
+        try {
+            images = JSON.parse(carousel.getAttribute('data-images') || '[]');
+        } catch {
+            images = [];
+        }
+
+        if (images.length > 1) {
+            const mainImg = document.getElementById('carouselMainImg');
+            const counter = document.getElementById('carouselCounter');
+            const prevBtn = document.getElementById('carouselPrev');
+            const nextBtn = document.getElementById('carouselNext');
+            const thumbs = document.querySelectorAll('#carouselThumbs .carousel-thumb');
+            let current = 0;
+
+            const showSlide = (idx) => {
+                current = (idx + images.length) % images.length;
+                if (mainImg) mainImg.src = images[current];
+                if (counter) counter.textContent = `${current + 1} / ${images.length}`;
+                thumbs.forEach((thumb, i) => thumb.classList.toggle('is-active', i === current));
+            };
+
+            prevBtn?.addEventListener('click', () => showSlide(current - 1));
+            nextBtn?.addEventListener('click', () => showSlide(current + 1));
+            thumbs.forEach((thumb) => {
+                thumb.addEventListener('click', () => showSlide(Number(thumb.dataset.index || 0)));
+            });
+
+            document.addEventListener('keydown', (event) => {
+                const tag = (document.activeElement?.tagName || '').toLowerCase();
+                if (['input', 'textarea', 'select'].includes(tag)) return;
+                if (document.querySelector('.modal-backdrop:not([hidden])')) return;
+                if (event.key === 'ArrowLeft') showSlide(current - 1);
+                if (event.key === 'ArrowRight') showSlide(current + 1);
+            });
+        }
+    }
 });
 </script>
 @endpush

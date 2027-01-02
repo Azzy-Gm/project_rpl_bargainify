@@ -166,16 +166,34 @@
           {{ $report->kronologi }}
         </p>
 
-        @if ($report->bfoto_laporan)
+        @php
+          $evidenceUrls = $report->evidence_urls;
+        @endphp
+        @if (count($evidenceUrls) > 0)
           <div class="mt-4">
             <p class="mb-2 text-sm font-semibold text-gray-600 dark:text-gray-300">
-              Bukti Foto Laporan
+              Bukti Foto Laporan ({{ count($evidenceUrls) }})
             </p>
-            <img
-              src="{{ asset($report->bfoto_laporan) }}"
-              alt="Bukti foto laporan #{{ $report->rep_id }}"
-              class="max-w-md rounded-lg border border-gray-200 dark:border-gray-700"
-            />
+            <div class="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+              @foreach ($evidenceUrls as $idx => $evidenceUrl)
+                <a
+                  href="{{ $evidenceUrl }}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="block overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700 hover:border-purple-500 transition-colors"
+                  title="Klik untuk membuka ukuran penuh"
+                >
+                  <img
+                    src="{{ $evidenceUrl }}"
+                    alt="Bukti foto laporan #{{ $report->rep_id }} ({{ $idx + 1 }})"
+                    class="w-full h-36 object-cover"
+                  />
+                </a>
+              @endforeach
+            </div>
+            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+              Klik gambar untuk membuka ukuran penuh di tab baru.
+            </p>
           </div>
         @endif
 

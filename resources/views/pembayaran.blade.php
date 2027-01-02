@@ -3,7 +3,7 @@
 @section('content')
 @php
     $product = $transaction->bid?->product;
-    $thumb = $product?->images?->sortBy('urutan')->first()?->url_foto;
+    $thumbUrl = $product?->images?->sortBy('urutan')->first()?->url;
     $isExpired = $transaction->batas_byr && now()->greaterThan($transaction->batas_byr);
     $statusLabels = [
         'unpaid' => 'Menunggu Pembayaran',
@@ -43,8 +43,8 @@
 
             <div class="tx-product-summary">
                 <div class="tx-thumb">
-                    @if($thumb)
-                        <img src="{{ asset($thumb) }}" alt="{{ $product?->nama ?? 'Produk' }}">
+                    @if($thumbUrl)
+                        <img src="{{ $thumbUrl }}" alt="{{ $product?->nama ?? 'Produk' }}">
                     @else
                         <span>Foto</span>
                     @endif

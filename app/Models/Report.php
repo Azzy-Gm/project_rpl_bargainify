@@ -51,4 +51,46 @@ class Report extends Model
     {
         return $this->belongsTo(User::class, 'adm_id', 'user_id');
     }
+
+    /**
+     * Return all evidence image URLs as a normalized array (supports both JSON array and legacy single path).
+     *
+     * @return list<string>
+     */
+    public function getEvidenceUrlsAttribute(): array
+    {
+        $raw = $this->bfoto_laporan;
+
+        if (! is_string($raw) || trim($raw) === '') {
+            return [];
+        }
+
+        $trimmed = trim($raw);
+        $paths = [];
+
+        if (str_starts_with($trimmed, '[')) {
+            $decoded = json_decode($trimmed, true);
+            if (is_array($decoded)) {
+                $paths = array_values(array_filter($decoded, fn ($item): bool => is_string($item) && trim($item) !== ''));
+            }
+        } else {
+            $paths = [$trimmed];
+        }
+
+        return array_values(array_map(function (string $item): string {
+            $path = ltrim($item, '/');
+
+            if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+                return $path;
+            }
+
+            if (str_starts_with($path, 'uploads/')) {
+                return asset($path);
+            }
+
+            $normalized = ltrim((string) preg_replace('#^storage/#', '', $path), '/');
+
+            return asset('storage/'.$normalized);
+        }, $paths));
+    }
 }

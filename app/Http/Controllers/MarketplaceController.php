@@ -10,6 +10,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 
@@ -144,16 +145,39 @@ class MarketplaceController extends Controller
             return $redirect;
         }
 
-        $query = trim((string) $request->query('q', ''));
-        $products = Product::with(['images', 'seller'])
-            ->whereIn('sts_prod', ['active', 'sold'])
-            ->when($query !== '', fn ($q) => $q->where('nama', 'like', "%{$query}%"))
-            ->latest('prod_id')
-            ->get();
+        $hasSearchParam = $request->query->has('q');
+        $keyword = trim((string) $request->query('q', ''));
+        $isSearching = false;
+        $searchError = null;
 
-        return view('home', [
-            'products' => $products,
-        ]);
+        if ($hasSearchParam && $keyword === '') {
+            $searchError = 'Kata kunci produk tidak tersedia / tidak valid. Silakan masukkan kata kunci pencarian.';
+            $products = Product::with(['images', 'seller'])
+                ->whereIn('sts_prod', ['active', 'sold'])
+                ->latest('prod_id')
+                ->get();
+        } elseif ($hasSearchParam && $keyword !== '') {
+            $isSearching = true;
+            $like = "%{$keyword}%";
+
+            $products = Product::with(['images', 'seller'])
+                ->where('sts_prod', 'active')
+                ->where(function ($query) use ($like): void {
+                    $query->where('nama', 'like', $like)
+                        ->orWhere('deskripsi', 'like', $like)
+                        ->orWhere('kategori', 'like', $like);
+                })
+                ->orderByRaw('CASE WHEN nama LIKE ? THEN 0 WHEN kategori LIKE ? THEN 1 ELSE 2 END', [$like, $like])
+                ->orderByDesc('prod_id')
+                ->get();
+        } else {
+            $products = Product::with(['images', 'seller'])
+                ->whereIn('sts_prod', ['active', 'sold'])
+                ->latest('prod_id')
+                ->get();
+        }
+
+        return view('home', compact('products', 'keyword', 'isSearching', 'searchError'));
     }
 
     public function notifications(Request $request)
@@ -235,54 +259,53 @@ class MarketplaceController extends Controller
             'min' => 'required|integer|min:1',
             'location' => 'required|string|max:100',
             'description' => 'required|string|max:1000',
-            'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'foto' => 'nullable|array|max:5',
+            'foto.*' => 'image|mimes:jpg,jpeg,png,webp|max:2048',
         ], [
             'required' => 'Semua data wajib diisi (foto boleh dikosongkan).',
-            'photo.image' => 'Foto harus berupa gambar.',
-            'photo.mimes' => 'Format foto harus JPG, PNG, atau WebP.',
-            'photo.max' => 'Ukuran foto maksimal 2 MB.',
-            'photo.uploaded' => 'Foto gagal diunggah. Pastikan ukurannya maksimal 2 MB.',
+            'foto.array' => 'Format unggahan foto tidak valid.',
+            'foto.max' => 'Maksimal 5 foto per produk.',
+            'foto.*.image' => 'Setiap file harus berupa gambar.',
+            'foto.*.mimes' => 'Format foto harus JPG, JPEG, PNG, atau WebP.',
+            'foto.*.max' => 'Ukuran setiap foto maksimal 2 MB.',
         ]);
 
-        $photo = null;
-        if ($request->hasFile('photo')) {
-            // Disimpan langsung di public/ sehingga tidak perlu "php artisan storage:link".
-            $file = $request->file('photo');
-            $filename = $file->hashName();
-            $file->move(public_path('uploads/produk'), $filename);
-            $photo = 'uploads/produk/'.$filename;
-        }
-
         if (Auth::check()) {
-            $dbProduct = Product::create([
-                'seller_id' => Auth::id(),
-                'nama' => $data['name'],
-                'deskripsi' => $data['description'],
-                'harga' => $data['price'],
-                'kondisi' => $request->input('kondisi', 'Baik'),
-                'kategori' => $request->input('kategori', 'Lainnya'),
-                'opsi_nego' => true,
-                'sts_prod' => 'draft',
-            ]);
+            $uploadedFiles = $request->file('foto', []);
 
-            if ($photo !== null) {
-                ProductImage::create([
-                    'prod_id' => $dbProduct->prod_id,
-                    'url_foto' => $photo,
-                    'urutan' => 1,
+            DB::transaction(function () use ($data, $request, $uploadedFiles): void {
+                $dbProduct = Product::create([
+                    'seller_id' => Auth::id(),
+                    'nama' => $data['name'],
+                    'deskripsi' => $data['description'],
+                    'harga' => $data['price'],
+                    'kondisi' => $request->input('kondisi', 'Baik'),
+                    'kategori' => $request->input('kategori', 'Lainnya'),
+                    'opsi_nego' => true,
+                    'sts_prod' => 'draft',
                 ]);
-            }
 
-            foreach (User::where('role', 'admin')->pluck('user_id') as $adminId) {
-                Notification::create([
-                    'user_id' => $adminId,
-                    'trans_id' => null,
-                    'tipe_ntf' => 'system',
-                    'judul' => 'Produk Baru Menunggu Moderasi',
-                    'pesan' => "Produk \"{$dbProduct->nama}\" menunggu persetujuan admin.",
-                    'is_read' => false,
-                ]);
-            }
+                $urutan = 1;
+                foreach ($uploadedFiles as $file) {
+                    $path = $file->store('products', 'public');
+                    ProductImage::create([
+                        'prod_id' => $dbProduct->prod_id,
+                        'url_foto' => $path,
+                        'urutan' => $urutan++,
+                    ]);
+                }
+
+                foreach (User::where('role', 'admin')->pluck('user_id') as $adminId) {
+                    Notification::create([
+                        'user_id' => $adminId,
+                        'trans_id' => null,
+                        'tipe_ntf' => 'system',
+                        'judul' => 'Produk Baru Menunggu Moderasi',
+                        'pesan' => "Produk \"{$dbProduct->nama}\" menunggu persetujuan admin.",
+                        'is_read' => false,
+                    ]);
+                }
+            });
         }
 
         return redirect()->route('profile')->with('success', 'Produk berhasil ditambahkan dan menunggu persetujuan Admin.');
@@ -556,7 +579,18 @@ class MarketplaceController extends Controller
                 ->get()
             : collect();
 
-        return view('profil', compact('myProducts'));
+        $transactions = Auth::check()
+            ? Transaction::with(['bid.product.images', 'buyer', 'seller', 'shipment'])
+                ->where(function ($query): void {
+                    $query->where('buyer_id', Auth::id())
+                        ->orWhere('seller_id', Auth::id());
+                })
+                ->orderByDesc('created_at')
+                ->orderByDesc('trans_id')
+                ->get()
+            : collect();
+
+        return view('profil', compact('myProducts', 'transactions'));
     }
 
     public function showMyProduct(Product $product)
@@ -590,49 +624,104 @@ class MarketplaceController extends Controller
             'kategori' => 'required|string|max:100',
             'deskripsi' => 'required|string|max:2000',
             'opsi_nego' => 'nullable|boolean',
-            'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'foto' => 'nullable|array|max:5',
+            'foto.*' => 'image|mimes:jpg,jpeg,png,webp|max:2048',
+        ], [
+            'foto.array' => 'Format unggahan foto tidak valid.',
+            'foto.max' => 'Maksimal 5 foto yang dapat diunggah sekaligus.',
+            'foto.*.image' => 'Setiap file harus berupa gambar.',
+            'foto.*.mimes' => 'Format foto harus JPG, JPEG, PNG, atau WebP.',
+            'foto.*.max' => 'Ukuran setiap foto maksimal 2 MB.',
         ]);
 
-        $product->update([
-            'nama' => $data['nama'],
-            'harga' => $data['harga'],
-            'kondisi' => $data['kondisi'],
-            'kategori' => $data['kategori'],
-            'deskripsi' => $data['deskripsi'],
-            'opsi_nego' => $request->boolean('opsi_nego'),
-            'sts_prod' => 'draft',
-        ]);
+        $newFiles = $request->file('foto', []);
+        $existingCount = $product->images()->count();
 
-        if ($request->hasFile('photo')) {
-            $file = $request->file('photo');
-            $filename = $file->hashName();
-            $file->move(public_path('uploads/produk'), $filename);
-            $photo = 'uploads/produk/'.$filename;
+        if (($existingCount + count($newFiles)) > 5) {
+            $remaining = max(0, 5 - $existingCount);
 
-            $firstImage = $product->images()->orderBy('urutan')->first();
-            if ($firstImage) {
-                $firstImage->update(['url_foto' => $photo]);
-            } else {
+            return back()
+                ->withErrors(['foto' => "Total foto produk maksimal 5. Saat ini sudah ada {$existingCount} foto, Anda hanya dapat menambah maksimal {$remaining} foto baru (atau hapus foto lama terlebih dahulu)."])
+                ->withInput();
+        }
+
+        DB::transaction(function () use ($product, $data, $request, $newFiles): void {
+            $product->update([
+                'nama' => $data['nama'],
+                'harga' => $data['harga'],
+                'kondisi' => $data['kondisi'],
+                'kategori' => $data['kategori'],
+                'deskripsi' => $data['deskripsi'],
+                'opsi_nego' => $request->boolean('opsi_nego'),
+                'sts_prod' => 'draft',
+            ]);
+
+            $existingImages = $product->images()->orderBy('urutan')->orderBy('img_id')->get();
+            $nextUrutan = 1;
+            foreach ($existingImages as $img) {
+                if ((int) $img->urutan !== $nextUrutan) {
+                    $img->update(['urutan' => $nextUrutan]);
+                }
+                $nextUrutan++;
+            }
+
+            foreach ($newFiles as $file) {
+                $path = $file->store('products', 'public');
                 ProductImage::create([
                     'prod_id' => $product->prod_id,
-                    'url_foto' => $photo,
-                    'urutan' => 1,
+                    'url_foto' => $path,
+                    'urutan' => $nextUrutan++,
                 ]);
             }
-        }
 
-        foreach (User::where('role', 'admin')->pluck('user_id') as $adminId) {
-            Notification::create([
-                'user_id' => $adminId,
-                'trans_id' => null,
-                'tipe_ntf' => 'system',
-                'judul' => 'Perubahan Produk Menunggu Moderasi',
-                'pesan' => "Produk \"{$product->nama}\" diperbarui oleh pemilik dan menunggu persetujuan ulang.",
-                'is_read' => false,
-            ]);
-        }
+            foreach (User::where('role', 'admin')->pluck('user_id') as $adminId) {
+                Notification::create([
+                    'user_id' => $adminId,
+                    'trans_id' => null,
+                    'tipe_ntf' => 'system',
+                    'judul' => 'Perubahan Produk Menunggu Moderasi',
+                    'pesan' => "Produk \"{$product->nama}\" diperbarui oleh pemilik dan menunggu persetujuan ulang.",
+                    'is_read' => false,
+                ]);
+            }
+        });
 
         return redirect()->route('profile')->with('success', 'Perubahan produk telah disimpan dan menunggu persetujuan Admin.');
+    }
+
+    public function destroyProductImage(Product $product, ProductImage $image)
+    {
+        abort_unless((int) $product->seller_id === (int) Auth::id(), 403);
+        abort_unless((int) $image->prod_id === (int) $product->prod_id, 404);
+        abort_if($product->sts_prod === 'sold', 403, 'Foto produk yang sudah terjual tidak dapat dihapus.');
+
+        DB::transaction(function () use ($product, $image): void {
+            $path = (string) $image->url_foto;
+            if ($path !== '') {
+                if (str_starts_with($path, 'uploads/')) {
+                    $fullPath = public_path($path);
+                    if (is_file($fullPath)) {
+                        @unlink($fullPath);
+                    }
+                } else {
+                    $normalized = ltrim((string) preg_replace('#^/?storage/#', '', $path), '/');
+                    Storage::disk('public')->delete($normalized);
+                }
+            }
+
+            $image->delete();
+
+            $remaining = $product->images()->orderBy('urutan')->orderBy('img_id')->get();
+            $urutan = 1;
+            foreach ($remaining as $item) {
+                if ((int) $item->urutan !== $urutan) {
+                    $item->update(['urutan' => $urutan]);
+                }
+                $urutan++;
+            }
+        });
+
+        return back()->with('success', 'Foto produk berhasil dihapus dan urutan foto telah dirapikan.');
     }
 
     public function destroyProduct(Product $product)

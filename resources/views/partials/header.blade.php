@@ -14,7 +14,11 @@
         @if($hasUnread)<i class="header-dot"></i>@endif
     </a>
     <a class="profile-shortcut" href="{{ route('profile') }}" aria-label="Profil">
-        @if(session('user.photo'))<img src="{{ asset('storage/'.session('user.photo')) }}" alt="Foto profil">
+        @php
+            $headerPhoto = \Illuminate\Support\Facades\Auth::user()?->fto_profile ?? session('user.photo');
+            $headerPhotoPath = $headerPhoto ? ltrim(preg_replace('#^/?storage/#', '', $headerPhoto), '/') : null;
+        @endphp
+        @if($headerPhotoPath)<img src="{{ asset('storage/'.$headerPhotoPath) }}" alt="Foto profil">
         @else<span class="avatar">@include('partials.icons.user')</span>@endif
     </a>
 </header>

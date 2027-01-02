@@ -3,7 +3,7 @@
 @section('content')
 @php
     $product = $transaction->bid?->product;
-    $thumb = $product?->images?->sortBy('urutan')->first()?->url_foto;
+    $thumbUrl = $product?->images?->sortBy('urutan')->first()?->url;
     $shipStatus = $shipment?->sts_kirim;
     $isCompleted = $transaction->sts_trans === 'completed';
 
@@ -81,8 +81,8 @@
         <h2>Produk dan Transaksi</h2>
         <div class="shipping-product">
             <div class="summary-photo">
-                @if($thumb)
-                    <img src="{{ asset($thumb) }}" alt="{{ $product?->nama ?? 'Produk' }}">
+                @if($thumbUrl)
+                    <img src="{{ $thumbUrl }}" alt="{{ $product?->nama ?? 'Produk' }}">
                 @else
                     <span>Foto</span>
                 @endif

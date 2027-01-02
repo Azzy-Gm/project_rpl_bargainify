@@ -30,6 +30,7 @@ Route::post('/produk', [MarketplaceController::class, 'storeProduct'])->name('pr
 Route::get('/produk-saya/{product}', [MarketplaceController::class, 'showMyProduct'])->middleware('auth')->name('product.my.show');
 Route::get('/produk-saya/{product}/edit', [MarketplaceController::class, 'editProduct'])->middleware('auth')->name('product.edit');
 Route::put('/produk-saya/{product}', [MarketplaceController::class, 'updateProduct'])->middleware('auth')->name('product.update');
+Route::delete('/produk-saya/{product}/images/{image}', [MarketplaceController::class, 'destroyProductImage'])->middleware('auth')->name('product.images.destroy');
 Route::delete('/produk-saya/{product}', [MarketplaceController::class, 'destroyProduct'])->middleware('auth')->name('product.destroy');
 Route::post('/produk/{id}/batalkan', [MarketplaceController::class, 'cancelOrder'])->name('order.cancel');
 
