@@ -2,8 +2,12 @@
 
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BidController;
 use App\Http\Controllers\MarketplaceController;
 use App\Http\Controllers\ProdukController;
+use App\Http\Controllers\ReportController;
+use App\Http\Controllers\ShipmentController;
+use App\Http\Controllers\TransactionController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('login'));
@@ -44,6 +48,29 @@ Route::post('/pengiriman/{id}/diterima', [MarketplaceController::class, 'receive
 Route::get('/profil', [MarketplaceController::class, 'profile'])->name('profile');
 Route::post('/profil', [MarketplaceController::class, 'updateProfile'])->name('profile.update');
 Route::post('/profil/hapus-akun', [MarketplaceController::class, 'deleteAccount'])->name('profile.delete');
+
+Route::middleware('auth')->group(function () {
+    Route::get('/produk-saya/{product}/bids', [BidController::class, 'index'])->name('product.bids');
+    Route::post('/products/{product}/bids', [BidController::class, 'store'])->name('bids.store');
+    Route::put('/bids/{bid}', [BidController::class, 'update'])->name('bids.update');
+    Route::patch('/bids/{bid}/cancel', [BidController::class, 'cancel'])->name('bids.cancel');
+    Route::patch('/bids/{bid}/accept', [BidController::class, 'accept'])->name('bids.accept');
+    Route::patch('/bids/{bid}/reject', [BidController::class, 'reject'])->name('bids.reject');
+
+    Route::get('/transactions/{transaction}/payment', [TransactionController::class, 'payment'])->name('transactions.payment');
+    Route::post('/transactions/{transaction}/pay', [TransactionController::class, 'pay'])->name('transactions.pay');
+    Route::patch('/transactions/{transaction}/cancel', [TransactionController::class, 'cancel'])->name('transactions.cancel');
+
+    Route::get('/transactions/{transaction}/shipment', [ShipmentController::class, 'show'])->name('transactions.shipment');
+    Route::post('/transactions/{transaction}/shipment/schedule', [ShipmentController::class, 'schedule'])->name('shipments.schedule');
+    Route::patch('/transactions/{transaction}/shipment/approve', [ShipmentController::class, 'approve'])->name('shipments.approve');
+    Route::patch('/transactions/{transaction}/shipment/reject', [ShipmentController::class, 'reject'])->name('shipments.reject');
+    Route::patch('/transactions/{transaction}/shipment/status', [ShipmentController::class, 'updateStatus'])->name('shipments.update-status');
+    Route::post('/transactions/{transaction}/shipment/complete', [ShipmentController::class, 'complete'])->name('shipments.complete');
+
+    Route::get('/transactions/{transaction}/report', [ReportController::class, 'create'])->name('reports.create');
+    Route::post('/transactions/{transaction}/report', [ReportController::class, 'store'])->name('reports.store');
+});
 
 Route::prefix('admin')->name('admin.')->middleware('auth')->group(function () {
     Route::get('/', [AdminController::class, 'dashboard'])->name('dashboard');

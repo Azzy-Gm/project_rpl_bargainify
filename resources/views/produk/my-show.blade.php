@@ -25,6 +25,7 @@
         <p class="description">{{ $product->deskripsi }}</p>
 
         <div class="profile-actions" style="justify-content:flex-start;margin-top:24px;display:flex;gap:10px;flex-wrap:wrap">
+            <a class="outline-btn" href="{{ route('product.bids', $product->prod_id) }}">Lihat Penawaran Masuk</a>
             <a class="primary-btn" href="{{ route('product.edit', $product->prod_id) }}">Edit Produk</a>
             <form method="POST" action="{{ route('product.destroy', $product->prod_id) }}" onsubmit="return confirm('Yakin ingin menghapus produk ini?');">
                 @csrf

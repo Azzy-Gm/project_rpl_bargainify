@@ -3,9 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Notification;
-use App\Models\User;
 use App\Models\Product;
 use App\Models\ProductImage;
+use App\Models\Transaction;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -190,6 +191,24 @@ class MarketplaceController extends Controller
 
         if ($notification) {
             $notification->update(['is_read' => true]);
+
+            if ($notification->trans_id && in_array($notification->tipe_ntf, ['payment', 'shipment'], true)) {
+                $transaction = Transaction::find($notification->trans_id);
+                if ($transaction) {
+                    if ($notification->tipe_ntf === 'shipment') {
+                        if (in_array((int) Auth::id(), [(int) $transaction->buyer_id, (int) $transaction->seller_id], true)) {
+                            return redirect()->route('transactions.shipment', $transaction->trans_id);
+                        }
+                    } else {
+                        if ((int) $transaction->buyer_id === (int) Auth::id()) {
+                            return redirect()->route('transactions.payment', $transaction->trans_id);
+                        }
+                        if ((int) $transaction->seller_id === (int) Auth::id()) {
+                            return redirect()->route('transactions.shipment', $transaction->trans_id);
+                        }
+                    }
+                }
+            }
         }
 
         return redirect()->route('notifications');

@@ -54,4 +54,12 @@ class Product extends Model
     {
         return $this->hasMany(Bid::class, 'prod_id', 'prod_id');
     }
+
+    public function hasActiveTransaction(): bool
+    {
+        return Transaction::query()
+            ->whereIn('sts_trans', ['unpaid', 'paid'])
+            ->whereHas('bid', fn ($query) => $query->where('prod_id', $this->prod_id))
+            ->exists();
+    }
 }

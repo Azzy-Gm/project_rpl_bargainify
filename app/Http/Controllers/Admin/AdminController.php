@@ -11,6 +11,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -109,7 +110,7 @@ class AdminController extends Controller
             ]);
         }
 
-        $report->load(['transaction', 'pelapor', 'admin']);
+        $report->load(['transaction.buyer', 'transaction.seller', 'transaction.bid.product', 'transaction.shipment', 'pelapor', 'admin']);
 
         return view('admin.reports.show', compact('report'));
     }
@@ -123,26 +124,137 @@ class AdminController extends Controller
         }
 
         $data = $request->validate([
-            'sts_laporan' => ['required', 'in:resolved,rejected'],
-            'kep_admin' => ['nullable', 'string', 'max:2000'],
+            'decision' => ['required', 'in:resolved_refund,resolved,rejected'],
+            'kep_admin' => ['required', 'string', 'max:2000'],
+        ], [
+            'kep_admin.required' => 'Catatan keputusan Admin wajib diisi.',
         ]);
 
-        $report->update([
-            'sts_laporan' => $data['sts_laporan'],
-            'kep_admin' => $data['kep_admin'] ?? null,
-            'adm_id' => Auth::id(),
-        ]);
+        /** @var array{ok: bool, message: string} $result */
+        $result = DB::transaction(function () use ($report, $data): array {
+            $lockedReport = Report::query()
+                ->with(['transaction.bid.product', 'transaction.shipment'])
+                ->where('rep_id', $report->rep_id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        Notification::create([
-            'user_id' => $report->pel_id,
-            'trans_id' => $report->trans_id,
-            'tipe_ntf' => 'report',
-            'judul' => 'Keputusan Laporan Sengketa',
-            'pesan' => "Laporan #{$report->rep_id} telah diputuskan dengan status {$data['sts_laporan']}.",
-            'is_read' => false,
-        ]);
+            if (! in_array($lockedReport->sts_laporan, ['open', 'in_review'], true)) {
+                return [
+                    'ok' => false,
+                    'message' => 'Laporan ini sudah selesai diproses.',
+                ];
+            }
 
-        return back()->with('success', "Laporan #{$report->rep_id} berhasil diperbarui menjadi {$data['sts_laporan']}.");
+            $transaction = $lockedReport->transaction;
+            $productName = $transaction?->bid?->product?->nama ?? 'Produk';
+            $decision = $data['decision'];
+
+            if ($decision === 'resolved_refund') {
+                $lockedReport->update([
+                    'sts_laporan' => 'resolved',
+                    'kep_admin' => $data['kep_admin'],
+                    'adm_id' => Auth::id(),
+                ]);
+
+                if ($transaction) {
+                    $transaction->update(['sts_trans' => 'refunded']);
+
+                    $product = $transaction->bid?->product;
+                    if ($product && $product->sts_prod !== 'active') {
+                        $product->update(['sts_prod' => 'active']);
+                    }
+
+                    $shipment = $transaction->shipment;
+                    if ($shipment && $shipment->sts_kirim === 'pending_approval') {
+                        $shipment->update(['sts_kirim' => 'rejected']);
+                    }
+
+                    $isUnconfirmedSchedule = $lockedReport->kategori === 'Penjual Tidak Mengonfirmasi Jadwal Pengiriman';
+
+                    Notification::create([
+                        'user_id' => $transaction->buyer_id,
+                        'trans_id' => $transaction->trans_id,
+                        'tipe_ntf' => 'report',
+                        'judul' => 'Laporan Diselesaikan — Dana Di-refund & Transaksi Dibatalkan',
+                        'pesan' => $isUnconfirmedSchedule
+                            ? "Laporan #{$lockedReport->rep_id} untuk \"{$productName}\" diselesaikan. Dana escrow telah di-refund kepada Anda dan transaksi dibatalkan karena jadwal pengiriman tidak dikonfirmasi penjual. Catatan Admin: {$data['kep_admin']}"
+                            : "Laporan #{$lockedReport->rep_id} untuk \"{$productName}\" diselesaikan dengan pengembalian dana (refund) kepada Anda dan transaksi dibatalkan. Catatan Admin: {$data['kep_admin']}",
+                        'is_read' => false,
+                    ]);
+
+                    Notification::create([
+                        'user_id' => $transaction->seller_id,
+                        'trans_id' => $transaction->trans_id,
+                        'tipe_ntf' => 'report',
+                        'judul' => 'Transaksi Dibatalkan — Refund ke Pembeli',
+                        'pesan' => $isUnconfirmedSchedule
+                            ? "Transaksi #{$transaction->trans_id} untuk \"{$productName}\" dibatalkan dan dana di-refund ke pembeli karena jadwal pengiriman tidak dikonfirmasi. Catatan Admin: {$data['kep_admin']}"
+                            : "Laporan #{$lockedReport->rep_id} untuk \"{$productName}\" diputuskan refund ke pembeli dan transaksi dibatalkan. Catatan Admin: {$data['kep_admin']}",
+                        'is_read' => false,
+                    ]);
+                }
+
+                return [
+                    'ok' => true,
+                    'message' => "Laporan #{$lockedReport->rep_id} diselesaikan, transaksi #{$lockedReport->trans_id} di-refund, dan produk kembali aktif.",
+                ];
+            }
+
+            if ($decision === 'resolved') {
+                $lockedReport->update([
+                    'sts_laporan' => 'resolved',
+                    'kep_admin' => $data['kep_admin'],
+                    'adm_id' => Auth::id(),
+                ]);
+
+                if ($transaction) {
+                    Notification::create([
+                        'user_id' => $transaction->buyer_id,
+                        'trans_id' => $transaction->trans_id,
+                        'tipe_ntf' => 'report',
+                        'judul' => 'Laporan Sengketa Diselesaikan',
+                        'pesan' => "Laporan #{$lockedReport->rep_id} untuk \"{$productName}\" telah diselesaikan oleh Admin. Catatan: {$data['kep_admin']}",
+                        'is_read' => false,
+                    ]);
+
+                    Notification::create([
+                        'user_id' => $transaction->seller_id,
+                        'trans_id' => $transaction->trans_id,
+                        'tipe_ntf' => 'report',
+                        'judul' => 'Laporan Sengketa Diselesaikan',
+                        'pesan' => "Laporan #{$lockedReport->rep_id} untuk \"{$productName}\" telah diselesaikan oleh Admin. Catatan: {$data['kep_admin']}",
+                        'is_read' => false,
+                    ]);
+                }
+
+                return [
+                    'ok' => true,
+                    'message' => "Laporan #{$lockedReport->rep_id} berhasil diselesaikan.",
+                ];
+            }
+
+            $lockedReport->update([
+                'sts_laporan' => 'rejected',
+                'kep_admin' => $data['kep_admin'],
+                'adm_id' => Auth::id(),
+            ]);
+
+            Notification::create([
+                'user_id' => $lockedReport->pel_id,
+                'trans_id' => $lockedReport->trans_id,
+                'tipe_ntf' => 'report',
+                'judul' => 'Laporan Sengketa Ditolak',
+                'pesan' => "Laporan #{$lockedReport->rep_id} untuk \"{$productName}\" ditolak oleh Admin. Alasan: {$data['kep_admin']}",
+                'is_read' => false,
+            ]);
+
+            return [
+                'ok' => true,
+                'message' => "Laporan #{$lockedReport->rep_id} ditolak. Transaksi tetap berjalan normal.",
+            ];
+        });
+
+        return back()->with($result['ok'] ? 'success' : 'error', $result['message']);
     }
 
     public function showTransaction(Transaction $transaction): View
@@ -162,9 +274,14 @@ class AdminController extends Controller
             return back()->with('error', 'Hanya transaksi berstatus paid yang dapat diselesaikan.');
         }
 
+        $transaction->loadMissing('bid.product');
         $transaction->update(['sts_trans' => 'completed']);
 
-        return back()->with('success', "Transaksi #{$transaction->trans_id} berhasil diselesaikan.");
+        if ($transaction->bid?->product) {
+            $transaction->bid->product->update(['sts_prod' => 'sold']);
+        }
+
+        return back()->with('success', "Transaksi #{$transaction->trans_id} berhasil diselesaikan dan produk ditandai terjual.");
     }
 
     public function showUser(User $user): View
