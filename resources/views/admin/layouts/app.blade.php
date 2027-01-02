@@ -345,10 +345,12 @@
                     ></path>
                   </svg>
                   <!-- Notification badge -->
-                  <span
-                    aria-hidden="true"
-                    class="absolute top-0 right-0 inline-block w-3 h-3 transform translate-x-1 -translate-y-1 bg-red-600 border-2 border-white rounded-full dark:border-gray-800"
-                  ></span>
+                  @if (($adminUnreadNotificationsCount ?? 0) > 0)
+                    <span
+                      aria-hidden="true"
+                      class="absolute top-0 right-0 inline-block w-3 h-3 transform translate-x-1 -translate-y-1 bg-red-600 border-2 border-white rounded-full dark:border-gray-800"
+                    ></span>
+                  @endif
                 </button>
                 <template x-if="isNotificationsMenuOpen">
                   <ul
@@ -357,40 +359,40 @@
                     x-transition:leave-end="opacity-0"
                     @click.away="closeNotificationsMenu"
                     @keydown.escape="closeNotificationsMenu"
-                    class="absolute right-0 w-56 p-2 mt-2 space-y-2 text-gray-600 bg-white border border-gray-100 rounded-md shadow-md dark:text-gray-300 dark:border-gray-700 dark:bg-gray-700"
+                    class="absolute right-0 w-72 p-2 mt-2 space-y-1 text-gray-600 bg-white border border-gray-100 rounded-md shadow-md dark:text-gray-300 dark:border-gray-700 dark:bg-gray-700"
                   >
-                    <li class="flex">
+                    @forelse ($adminLatestNotifications ?? [] as $notif)
+                      <li class="flex">
+                        <form method="POST" action="{{ route('admin.notifications.read', $notif->ntf_id) }}" class="w-full">
+                          @csrf
+                          @method('PATCH')
+                          <button
+                            type="submit"
+                            class="w-full text-left px-2 py-2 text-xs rounded-md transition-colors duration-150 hover:bg-gray-100 hover:text-gray-800 dark:hover:bg-gray-800 dark:hover:text-gray-200 {{ $notif->is_read ? 'opacity-75' : 'font-semibold' }}"
+                          >
+                            <div class="flex items-center justify-between gap-2">
+                              <span class="truncate">{{ $notif->judul }}</span>
+                              @unless ($notif->is_read)
+                                <span class="inline-block w-2 h-2 rounded-full bg-red-600 flex-shrink-0"></span>
+                              @endunless
+                            </div>
+                            <p class="mt-0.5 text-gray-500 dark:text-gray-400 truncate font-normal">
+                              {{ $notif->pesan }}
+                            </p>
+                          </button>
+                        </form>
+                      </li>
+                    @empty
+                      <li class="px-2 py-3 text-xs text-center text-gray-500 dark:text-gray-400">
+                        Belum ada notifikasi.
+                      </li>
+                    @endforelse
+                    <li class="pt-1 border-t dark:border-gray-600">
                       <a
-                        class="inline-flex items-center justify-between w-full px-2 py-1 text-sm font-semibold transition-colors duration-150 rounded-md hover:bg-gray-100 hover:text-gray-800 dark:hover:bg-gray-800 dark:hover:text-gray-200"
-                        href="#"
+                        class="block w-full px-2 py-1.5 text-xs font-semibold text-center text-purple-600 rounded-md hover:bg-gray-100 dark:text-purple-300 dark:hover:bg-gray-800"
+                        href="{{ route('admin.notifications.index') }}"
                       >
-                        <span>Messages</span>
-                        <span
-                          class="inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-red-600 bg-red-100 rounded-full dark:text-red-100 dark:bg-red-600"
-                        >
-                          13
-                        </span>
-                      </a>
-                    </li>
-                    <li class="flex">
-                      <a
-                        class="inline-flex items-center justify-between w-full px-2 py-1 text-sm font-semibold transition-colors duration-150 rounded-md hover:bg-gray-100 hover:text-gray-800 dark:hover:bg-gray-800 dark:hover:text-gray-200"
-                        href="#"
-                      >
-                        <span>Sales</span>
-                        <span
-                          class="inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-red-600 bg-red-100 rounded-full dark:text-red-100 dark:bg-red-600"
-                        >
-                          2
-                        </span>
-                      </a>
-                    </li>
-                    <li class="flex">
-                      <a
-                        class="inline-flex items-center justify-between w-full px-2 py-1 text-sm font-semibold transition-colors duration-150 rounded-md hover:bg-gray-100 hover:text-gray-800 dark:hover:bg-gray-800 dark:hover:text-gray-200"
-                        href="#"
-                      >
-                        <span>Alerts</span>
+                        Lihat semua notifikasi
                       </a>
                     </li>
                   </ul>
@@ -405,12 +407,19 @@
                   aria-label="Account"
                   aria-haspopup="true"
                 >
-                  <img
-                    class="object-cover w-8 h-8 rounded-full"
-                    src="https://images.unsplash.com/photo-1502378735452-bc7d86632805?ixlib=rb-0.3.5&q=80&fm=jpg&crop=entropy&cs=tinysrgb&w=200&fit=max&s=aa3a807e1bbdfd4364d1f449eaa96d82"
-                    alt=""
-                    aria-hidden="true"
-                  />
+                  @if (auth()->user()?->fto_profile)
+                    <img
+                      class="object-cover w-8 h-8 rounded-full"
+                      src="{{ asset('storage/' . auth()->user()->fto_profile) }}"
+                      alt="{{ auth()->user()->nama }}"
+                    />
+                  @else
+                    <span
+                      class="inline-flex items-center justify-center w-8 h-8 text-xs font-bold text-purple-700 bg-purple-100 rounded-full dark:bg-purple-700 dark:text-purple-100"
+                    >
+                      {{ strtoupper(mb_substr(auth()->user()?->nama ?? 'A', 0, 1)) }}
+                    </span>
+                  @endif
                 </button>
                 <template x-if="isProfileMenuOpen">
                   <ul
@@ -425,7 +434,7 @@
                     <li class="flex">
                       <a
                         class="inline-flex items-center w-full px-2 py-1 text-sm font-semibold transition-colors duration-150 rounded-md hover:bg-gray-100 hover:text-gray-800 dark:hover:bg-gray-800 dark:hover:text-gray-200"
-                        href="#"
+                        href="{{ route('admin.profile.edit') }}"
                       >
                         <svg
                           class="w-4 h-4 mr-3"
@@ -442,29 +451,6 @@
                           ></path>
                         </svg>
                         <span>Profile</span>
-                      </a>
-                    </li>
-                    <li class="flex">
-                      <a
-                        class="inline-flex items-center w-full px-2 py-1 text-sm font-semibold transition-colors duration-150 rounded-md hover:bg-gray-100 hover:text-gray-800 dark:hover:bg-gray-800 dark:hover:text-gray-200"
-                        href="#"
-                      >
-                        <svg
-                          class="w-4 h-4 mr-3"
-                          aria-hidden="true"
-                          fill="none"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
-                          ></path>
-                          <path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                        </svg>
-                        <span>Settings</span>
                       </a>
                     </li>
                     <li class="flex">

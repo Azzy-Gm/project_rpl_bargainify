@@ -1,3 +1,8 @@
+@php
+    $hasUnread = \Illuminate\Support\Facades\Auth::check()
+        ? \App\Models\Notification::where('user_id', \Illuminate\Support\Facades\Auth::id())->where('is_read', false)->exists()
+        : false;
+@endphp
 <header class="topbar">
     <a class="brand" href="{{ route('home') }}"><span>Bargainify</span></a>
     <a class="home-icon" href="{{ route('home') }}" aria-label="Beranda" title="Beranda">@include('partials.icons.home')</a>
@@ -6,7 +11,7 @@
         <button type="submit">Cari</button>
     </form>
     <a class="header-icon" href="{{ route('notifications') }}" aria-label="Notifikasi" title="Notifikasi">@include('partials.icons.bell')
-        @if(collect(session('notifications', []))->where('read', false)->count())<i class="header-dot"></i>@endif
+        @if($hasUnread)<i class="header-dot"></i>@endif
     </a>
     <a class="profile-shortcut" href="{{ route('profile') }}" aria-label="Profil">
         @if(session('user.photo'))<img src="{{ asset('storage/'.session('user.photo')) }}" alt="Foto profil">

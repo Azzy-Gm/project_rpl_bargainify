@@ -11,7 +11,6 @@
         <label>Nama produk<input name="name" maxlength="100" value="{{ old('name') }}" required></label>
         <label>Harga (Rp)<input type="number" name="price" min="1" value="{{ old('price') }}" required></label>
         <label>Harga tawar terendah (Rp)<input type="number" name="min" min="1" value="{{ old('min') }}" required></label>
-        <label>Harga tawar tertinggi (Rp)<input type="number" name="max" min="1" value="{{ old('max') }}" required></label>
         <label>Lokasi<input name="location" maxlength="100" value="{{ old('location') }}" required></label>
         <label>Deskripsi<textarea name="description" rows="4" maxlength="1000" required>{{ old('description') }}</textarea></label>
         <button class="primary-btn" type="submit">Simpan Produk</button>

@@ -2,28 +2,34 @@
 
 namespace App\Http\Controllers;
 
-use App\Data\DummyProduk;
+use App\Models\Product;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class ProdukController extends Controller
 {
     public function index(Request $request)
     {
-        $kata = mb_strtolower(trim((string) $request->query('q', '')));
+        $kata = trim((string) $request->query('q', ''));
 
-        $daftarProduk = array_filter(
-            DummyProduk::semua(),
-            fn ($p) => $kata === '' || str_contains(mb_strtolower($p['nama']), $kata)
-        );
+        $daftarProduk = Product::with(['images', 'seller'])
+            ->whereIn('sts_prod', ['active', 'sold'])
+            ->when($kata !== '', fn ($q) => $q->where('nama', 'like', "%{$kata}%"))
+            ->latest('prod_id')
+            ->get();
 
         return view('home.index', ['daftarProduk' => $daftarProduk]);
     }
 
     public function show(int $id)
     {
-        $produk = DummyProduk::cari($id);
-        abort_if($produk === null, 404);
+        $product = Product::with(['images', 'seller', 'bids.buyer'])->findOrFail($id);
+        $isOwner = Auth::check() && (int) Auth::id() === (int) $product->seller_id;
 
-        return view('produk.show', ['produk' => $produk]);
+        if (! $isOwner && ! in_array($product->sts_prod, ['active', 'sold'], true)) {
+            abort(404);
+        }
+
+        return view('products.show', compact('product', 'isOwner'));
     }
 }

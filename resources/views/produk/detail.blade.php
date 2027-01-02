@@ -4,7 +4,7 @@
 <div class="detail-grid">
     <section class="gallery-column">
         <div class="hero-photo">@include('partials.product-image', ['product' => $product])</div>
-        <div class="thumb-row"><div>Foto Dummy</div><div>Foto Dummy</div><div>Foto Dummy</div></div>
+        <div class="thumb-row"><div>{{ $product['category'] ?? '-' }}</div><div>{{ $product['condition'] ?? '-' }}</div></div>
     </section>
     <section class="detail-panel">
         @if(session('success'))<div class="success">{{ session('success') }}</div>@endif
@@ -13,7 +13,7 @@
         <div class="price-large">Rp {{ number_format($product['price'], 0, ',', '.') }}</div>
         <p class="location-line">⌖ {{ $product['location'] }}</p>
         <h3>Deskripsi</h3><p class="description">{{ $product['description'] }}</p>
-        <div class="seller-card"><span class="avatar">S</span><div><b>{{ $product['seller'] }}</b><small>Profil penjual [Dummy]</small></div></div>
+        <div class="seller-card"><span class="avatar">{{ strtoupper(mb_substr($product['seller'] ?? 'S', 0, 1)) }}</span><div><b>{{ $product['seller'] }}</b><small>Penjual</small></div></div>
 
         @php
             $hasOrder = session()->has('order_' . $product['id']);

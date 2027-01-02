@@ -4,8 +4,7 @@
 <section class="page-heading">
     <div><p class="eyebrow">TEMUKAN BARANG KEDUA YANG BERHARGA</p><h1>Rekomendasi</h1></div>
     <div class="heading-actions">
-        <span class="role-chip">Mode {{ ucfirst($role) }}</span>
-        @if($role === 'seller')<a class="primary-btn" href="{{ route('product.create') }}">+ Tambah Produk</a>@endif
+        <a class="primary-btn" href="{{ route('product.create') }}">+ Tambah Produk</a>
     </div>
 </section>
 @if(session('success'))<div class="success">{{ session('success') }}</div>@endif
@@ -13,7 +12,7 @@
     @forelse($products as $product)
         @include('partials.product-card', ['product' => $product])
     @empty
-        <div class="empty-state">Produk tidak ditemukan. Coba kata kunci lain.</div>
+        <div class="empty-state">Belum ada produk.</div>
     @endforelse
 </div>
 @endsection

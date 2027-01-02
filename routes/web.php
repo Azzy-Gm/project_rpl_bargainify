@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\MarketplaceController;
+use App\Http\Controllers\ProdukController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('login'));
@@ -14,13 +15,18 @@ Route::post('/login', [AuthController::class, 'login'])->name('login.store');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 Route::get('/home', [MarketplaceController::class, 'home'])->name('home');
-Route::post('/peran', [MarketplaceController::class, 'switchRole'])->name('role.switch');
 
 Route::get('/notifikasi', [MarketplaceController::class, 'notifications'])->name('notifications');
 Route::post('/notifikasi/{id}/baca', [MarketplaceController::class, 'readNotification'])->name('notifications.read');
 
+Route::get('/products/{id}', [ProdukController::class, 'show'])->name('products.show');
+
 Route::get('/produk/tambah', [MarketplaceController::class, 'createProduct'])->name('product.create');
 Route::post('/produk', [MarketplaceController::class, 'storeProduct'])->name('product.store');
+Route::get('/produk-saya/{product}', [MarketplaceController::class, 'showMyProduct'])->middleware('auth')->name('product.my.show');
+Route::get('/produk-saya/{product}/edit', [MarketplaceController::class, 'editProduct'])->middleware('auth')->name('product.edit');
+Route::put('/produk-saya/{product}', [MarketplaceController::class, 'updateProduct'])->middleware('auth')->name('product.update');
+Route::delete('/produk-saya/{product}', [MarketplaceController::class, 'destroyProduct'])->middleware('auth')->name('product.destroy');
 Route::post('/produk/{id}/batalkan', [MarketplaceController::class, 'cancelOrder'])->name('order.cancel');
 
 Route::get('/produk/{id}', [MarketplaceController::class, 'product'])->name('product.detail');
@@ -54,4 +60,11 @@ Route::prefix('admin')->name('admin.')->middleware('auth')->group(function () {
 
     Route::get('/users/{user}', [AdminController::class, 'showUser'])->name('users.show');
     Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->name('users.destroy');
+
+    Route::get('/profile', [AdminController::class, 'editProfile'])->name('profile.edit');
+    Route::put('/profile', [AdminController::class, 'updateProfile'])->name('profile.update');
+
+    Route::get('/notifications', [AdminController::class, 'notifications'])->name('notifications.index');
+    Route::patch('/notifications/read-all', [AdminController::class, 'readAllNotifications'])->name('notifications.read-all');
+    Route::patch('/notifications/{id}/read', [AdminController::class, 'readNotification'])->name('notifications.read');
 });

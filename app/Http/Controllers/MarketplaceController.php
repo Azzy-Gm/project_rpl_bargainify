@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use App\Support\DummyData;
+use App\Models\Notification;
+use App\Models\User;
+use App\Models\Product;
+use App\Models\ProductImage;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Carbon;
 
 class MarketplaceController extends Controller
 {
@@ -17,11 +21,22 @@ class MarketplaceController extends Controller
 
     private function guard(Request $request)
     {
-        if (!$this->currentUser($request)) {
+        if (! $this->currentUser($request) && ! Auth::check()) {
             return redirect()->route('login')->with('error', 'Silakan login atau daftar terlebih dahulu.');
         }
 
-        DummyData::seedSession($request->session());
+        if (! $this->currentUser($request) && Auth::check()) {
+            $user = Auth::user();
+            $request->session()->put('user', [
+                'id' => $user->user_id,
+                'name' => $user->nama,
+                'email' => $user->email,
+                'phone' => $user->telp,
+                'address' => $user->alamat,
+                'photo' => $user->fto_profile,
+            ]);
+        }
+
         return null;
     }
 
@@ -29,6 +44,7 @@ class MarketplaceController extends Controller
     {
         $products = $request->session()->get('products', []);
         abort_unless(isset($products[$id]), 404);
+
         return $products[$id];
     }
 
@@ -39,6 +55,7 @@ class MarketplaceController extends Controller
                 return $bid;
             }
         }
+
         return null;
     }
 
@@ -72,23 +89,22 @@ class MarketplaceController extends Controller
         }
 
         $userId = 1;
-        foreach ($accounts as $existingAccount) $userId = max($userId, ((int) $existingAccount['id']) + 1);
+        foreach ($accounts as $existingAccount) {
+            $userId = max($userId, ((int) $existingAccount['id']) + 1);
+        }
         $account = [
             'id' => $userId,
             'name' => $data['name'],
             'email' => $data['email'],
             'phone' => $data['phone'],
-            'address' => '[Dummy] Alamat belum diisi',
+            'address' => '-',
             'password' => Hash::make($data['password']),
             'photo' => null,
         ];
         $accounts[$userId] = $account;
 
-        // Akun demo disimpan di session agar masih bisa dipakai login setelah logout.
         $request->session()->put('demo_accounts', $accounts);
         $request->session()->put('user', $account);
-        $request->session()->put('role', 'buyer');
-        DummyData::seedSession($request->session());
 
         return redirect()->route('home')->with('success', 'Registrasi berhasil. Selamat datang!');
     }
@@ -104,8 +120,7 @@ class MarketplaceController extends Controller
         foreach ($accounts as $account) {
             if (strtolower($account['email']) === strtolower($data['email']) && Hash::check($data['password'], $account['password'])) {
                 $request->session()->put('user', $account);
-                $request->session()->put('role', $request->session()->get('role', 'buyer'));
-                DummyData::seedSession($request->session());
+
                 return redirect()->route('home');
             }
         }
@@ -116,48 +131,46 @@ class MarketplaceController extends Controller
     public function logout(Request $request)
     {
         // Hanya mengakhiri login; akun demo tetap ada di session agar bisa login kembali.
-        $request->session()->forget(['user', 'role']);
+        $request->session()->forget(['user']);
         $request->session()->regenerateToken();
+
         return redirect()->route('login')->with('success', 'Anda telah logout.');
     }
 
     public function home(Request $request)
     {
-        if ($redirect = $this->guard($request)) return $redirect;
-
-        $products = $request->session()->get('products', []);
-        $query = trim((string) $request->query('q', ''));
-        if ($query !== '') {
-            $products = array_filter($products, fn ($product) => str_contains(mb_strtolower($product['name']), mb_strtolower($query)));
+        if ($redirect = $this->guard($request)) {
+            return $redirect;
         }
+
+        $query = trim((string) $request->query('q', ''));
+        $products = Product::with(['images', 'seller'])
+            ->whereIn('sts_prod', ['active', 'sold'])
+            ->when($query !== '', fn ($q) => $q->where('nama', 'like', "%{$query}%"))
+            ->latest('prod_id')
+            ->get();
 
         return view('home', [
             'products' => $products,
-            'role' => $request->session()->get('role', 'buyer'),
         ]);
-    }
-
-    public function switchRole(Request $request)
-    {
-        if ($redirect = $this->guard($request)) return $redirect;
-        $newRole = $request->session()->get('role', 'buyer') === 'buyer' ? 'seller' : 'buyer';
-        $request->session()->put('role', $newRole);
-        return back()->with('success', 'Peran demo sekarang: ' . strtoupper($newRole) . '.');
     }
 
     public function notifications(Request $request)
     {
-        if ($redirect = $this->guard($request)) return $redirect;
+        if ($redirect = $this->guard($request)) {
+            return $redirect;
+        }
 
-        $role = $request->session()->get('role', 'buyer');
-        $all = $request->session()->get('notifications', []);
-        $type = $role === 'seller' ? 'bid' : 'payment';
-        $items = array_values(array_filter($all, fn ($item) => $item['type'] === $type));
-        $items = array_reverse($items);
+        $items = Notification::query()
+            ->where('user_id', Auth::id())
+            ->orderByDesc('created_at')
+            ->orderByDesc('ntf_id')
+            ->get();
+
         $grouped = [];
         foreach ($items as $item) {
-            $createdAt = isset($item['created_at']) ? Carbon::parse($item['created_at']) : now();
-            $group = $createdAt->isToday() ? 'Hari ini' : 'Minggu ini';
+            $createdAt = $item->created_at ? Carbon::parse($item->created_at) : now();
+            $group = $createdAt->isToday() ? 'Hari ini' : ($createdAt->isCurrentWeek() ? 'Minggu ini' : 'Sebelumnya');
             $grouped[$group][] = $item;
         }
 
@@ -166,50 +179,46 @@ class MarketplaceController extends Controller
 
     public function readNotification(Request $request, int $id)
     {
-        if ($redirect = $this->guard($request)) return $redirect;
-
-        $items = $request->session()->get('notifications', []);
-        foreach ($items as &$item) {
-            if ((int) $item['id'] === $id) $item['read'] = true;
+        if ($redirect = $this->guard($request)) {
+            return $redirect;
         }
-        unset($item);
-        $request->session()->put('notifications', $items);
 
-        foreach ($items as $item) {
-            if ((int) $item['id'] === $id) {
-                // Notifikasi pembayaran lama (pesanan sudah dibatalkan/dibayar) diarahkan ke detail produk.
-                return $item['type'] === 'payment' && $this->acceptedBid($request, $item['product_id'])
-                    && !$this->getProduct($request, $item['product_id'])['sold']
-                    ? redirect()->route('payment', $item['product_id'])
-                    : redirect()->route('product.detail', $item['product_id']);
-            }
+        $notification = Notification::query()
+            ->where('ntf_id', $id)
+            ->where('user_id', Auth::id())
+            ->first();
+
+        if ($notification) {
+            $notification->update(['is_read' => true]);
         }
+
         return redirect()->route('notifications');
     }
 
     public function createProduct(Request $request)
     {
-        if ($redirect = $this->guard($request)) return $redirect;
-        abort_unless($request->session()->get('role') === 'seller', 403);
+        if ($redirect = $this->guard($request)) {
+            return $redirect;
+        }
+
         return view('produk.tambah');
     }
 
     public function storeProduct(Request $request)
     {
-        if ($redirect = $this->guard($request)) return $redirect;
-        abort_unless($request->session()->get('role') === 'seller', 403);
+        if ($redirect = $this->guard($request)) {
+            return $redirect;
+        }
 
         $data = $request->validate([
             'name' => 'required|string|max:100',
             'price' => 'required|integer|min:1',
             'min' => 'required|integer|min:1',
-            'max' => 'required|integer|gte:min',
             'location' => 'required|string|max:100',
             'description' => 'required|string|max:1000',
             'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ], [
             'required' => 'Semua data wajib diisi (foto boleh dikosongkan).',
-            'max.gte' => 'Harga tawar tertinggi tidak boleh di bawah harga terendah.',
             'photo.image' => 'Foto harus berupa gambar.',
             'photo.mimes' => 'Format foto harus JPG, PNG, atau WebP.',
             'photo.max' => 'Ukuran foto maksimal 2 MB.',
@@ -222,37 +231,54 @@ class MarketplaceController extends Controller
             $file = $request->file('photo');
             $filename = $file->hashName();
             $file->move(public_path('uploads/produk'), $filename);
-            $photo = 'uploads/produk/' . $filename;
+            $photo = 'uploads/produk/'.$filename;
         }
 
-        $products = $request->session()->get('products', []);
-        $id = $products ? max(array_keys($products)) + 1 : 1;
-        $products[$id] = [
-            'id' => $id,
-            'name' => $data['name'],
-            'price' => (int) $data['price'],
-            'location' => $data['location'],
-            'description' => $data['description'],
-            'seller' => $this->currentUser($request)['name'],
-            'min' => (int) $data['min'],
-            'max' => (int) $data['max'],
-            'sold' => false,
-            'photo' => $photo,
-        ];
-        $request->session()->put('products', $products);
+        if (Auth::check()) {
+            $dbProduct = Product::create([
+                'seller_id' => Auth::id(),
+                'nama' => $data['name'],
+                'deskripsi' => $data['description'],
+                'harga' => $data['price'],
+                'kondisi' => $request->input('kondisi', 'Baik'),
+                'kategori' => $request->input('kategori', 'Lainnya'),
+                'opsi_nego' => true,
+                'sts_prod' => 'draft',
+            ]);
 
-        return redirect()->route('home')->with('success', 'Produk berhasil ditambahkan.');
+            if ($photo !== null) {
+                ProductImage::create([
+                    'prod_id' => $dbProduct->prod_id,
+                    'url_foto' => $photo,
+                    'urutan' => 1,
+                ]);
+            }
+
+            foreach (User::where('role', 'admin')->pluck('user_id') as $adminId) {
+                Notification::create([
+                    'user_id' => $adminId,
+                    'trans_id' => null,
+                    'tipe_ntf' => 'system',
+                    'judul' => 'Produk Baru Menunggu Moderasi',
+                    'pesan' => "Produk \"{$dbProduct->nama}\" menunggu persetujuan admin.",
+                    'is_read' => false,
+                ]);
+            }
+        }
+
+        return redirect()->route('profile')->with('success', 'Produk berhasil ditambahkan dan menunggu persetujuan Admin.');
     }
 
     public function cancelOrder(Request $request, int $id)
     {
-        if ($redirect = $this->guard($request)) return $redirect;
-        abort_unless($request->session()->get('role', 'buyer') === 'buyer', 403);
+        if ($redirect = $this->guard($request)) {
+            return $redirect;
+        }
         $this->getProduct($request, $id);
 
-        abort_if($request->session()->get('received_' . $id), 403, 'Pesanan yang sudah diterima tidak bisa dibatalkan.');
+        abort_if($request->session()->get('received_'.$id), 403, 'Pesanan yang sudah diterima tidak bisa dibatalkan.');
 
-        $hasOrder = $request->session()->has('order_' . $id);
+        $hasOrder = $request->session()->has('order_'.$id);
         $bids = $request->session()->get('bids', []);
         $hasBid = false;
         foreach ($bids as $key => $bid) {
@@ -268,7 +294,7 @@ class MarketplaceController extends Controller
             $products = $request->session()->get('products', []);
             $products[$id]['sold'] = false;
             $request->session()->put('products', $products);
-            $request->session()->forget('order_' . $id);
+            $request->session()->forget('order_'.$id);
         }
 
         $notifications = $request->session()->get('notifications', []);
@@ -289,14 +315,17 @@ class MarketplaceController extends Controller
 
     public function product(Request $request, int $id)
     {
-        if ($redirect = $this->guard($request)) return $redirect;
+        if ($redirect = $this->guard($request)) {
+            return $redirect;
+        }
 
         $product = $this->getProduct($request, $id);
-        $role = $request->session()->get('role', 'buyer');
-        $order = $request->session()->get('order_' . $id);
+        $isOwner = isset($product['seller']) && $product['seller'] === ($this->currentUser($request)['name'] ?? null);
+        $role = $isOwner ? 'seller' : 'buyer';
+        $order = $request->session()->get('order_'.$id);
 
         // Seller pemilik produk yang sudah dibayar langsung masuk ke jadwal pengiriman.
-        if ($role === 'seller' && $order) {
+        if ($isOwner && $order) {
             return redirect()->route('shipping.schedule', $id);
         }
 
@@ -310,17 +339,20 @@ class MarketplaceController extends Controller
 
     public function bid(Request $request, int $id)
     {
-        if ($redirect = $this->guard($request)) return $redirect;
-        abort_unless($request->session()->get('role', 'buyer') === 'buyer', 403);
+        if ($redirect = $this->guard($request)) {
+            return $redirect;
+        }
         $product = $this->getProduct($request, $id);
         abort_if($product['sold'], 403, 'Produk sudah terjual.');
+
         return view('produk.tawar', compact('product'));
     }
 
     public function storeBid(Request $request, int $id)
     {
-        if ($redirect = $this->guard($request)) return $redirect;
-        abort_unless($request->session()->get('role', 'buyer') === 'buyer', 403);
+        if ($redirect = $this->guard($request)) {
+            return $redirect;
+        }
 
         $product = $this->getProduct($request, $id);
         abort_if($product['sold'], 403, 'Produk sudah terjual.');
@@ -332,7 +364,9 @@ class MarketplaceController extends Controller
 
         $bids = $request->session()->get('bids', []);
         $bidId = 1;
-        foreach ($bids as $bid) $bidId = max($bidId, ((int) $bid['id']) + 1);
+        foreach ($bids as $bid) {
+            $bidId = max($bidId, ((int) $bid['id']) + 1);
+        }
 
         $bids[$bidId] = [
             'id' => $bidId,
@@ -351,7 +385,7 @@ class MarketplaceController extends Controller
             'product_id' => $id,
             'bid_id' => $bidId,
             'name' => $this->currentUser($request)['name'],
-            'text' => 'mengajukan penawaran Rp ' . number_format($amount, 0, ',', '.') . ' untuk produk Anda.',
+            'text' => 'mengajukan penawaran Rp '.number_format($amount, 0, ',', '.').' untuk produk Anda.',
             'time' => 'Baru saja',
             'created_at' => now()->toDateTimeString(),
             'read' => false,
@@ -363,8 +397,9 @@ class MarketplaceController extends Controller
 
     public function decideBid(Request $request, int $id)
     {
-        if ($redirect = $this->guard($request)) return $redirect;
-        abort_unless($request->session()->get('role') === 'seller', 403);
+        if ($redirect = $this->guard($request)) {
+            return $redirect;
+        }
 
         $decision = $request->input('decision');
         abort_unless(in_array($decision, ['accept', 'reject'], true), 422);
@@ -380,7 +415,7 @@ class MarketplaceController extends Controller
                 'id' => count($notifications) + 1,
                 'type' => 'payment',
                 'product_id' => $bids[$id]['product_id'],
-                'name' => '[Dummy] Seller',
+                'name' => $this->currentUser($request)['name'] ?? 'Seller',
                 'text' => 'Seller telah menerima penawaran harga Anda, silahkan lanjutkan ke pembayaran produk.',
                 'time' => 'Baru saja',
                 'created_at' => now()->toDateTimeString(),
@@ -396,19 +431,22 @@ class MarketplaceController extends Controller
 
     public function payment(Request $request, int $id)
     {
-        if ($redirect = $this->guard($request)) return $redirect;
-        abort_unless($request->session()->get('role', 'buyer') === 'buyer', 403);
+        if ($redirect = $this->guard($request)) {
+            return $redirect;
+        }
         $product = $this->getProduct($request, $id);
         $accepted = $this->acceptedBid($request, $id);
         abort_unless($accepted, 403, 'Pembayaran hanya tersedia setelah seller menerima penawaran.');
         abort_if($product['sold'], 403, 'Produk sudah dibayar.');
+
         return view('pembayaran', compact('product', 'accepted'));
     }
 
     public function storePayment(Request $request, int $id)
     {
-        if ($redirect = $this->guard($request)) return $redirect;
-        abort_unless($request->session()->get('role', 'buyer') === 'buyer', 403);
+        if ($redirect = $this->guard($request)) {
+            return $redirect;
+        }
 
         $request->validate([
             'delivery_date' => 'required|date|after:today',
@@ -434,7 +472,7 @@ class MarketplaceController extends Controller
             'price' => $accepted['amount'],
             'product_id' => $id,
         ];
-        $request->session()->put('order_' . $id, $orders);
+        $request->session()->put('order_'.$id, $orders);
 
         $products = $request->session()->get('products', []);
         $products[$id]['sold'] = true;
@@ -445,18 +483,22 @@ class MarketplaceController extends Controller
 
     public function shippingSchedule(Request $request, int $id)
     {
-        if ($redirect = $this->guard($request)) return $redirect;
-        abort_unless($request->session()->get('role') === 'seller', 403);
-        $order = $request->session()->get('order_' . $id);
+        if ($redirect = $this->guard($request)) {
+            return $redirect;
+        }
+        $order = $request->session()->get('order_'.$id);
         abort_unless($order, 404, 'Belum ada pesanan untuk produk ini.');
         $product = $this->getProduct($request, $id);
+
         return view('pengiriman.jadwal', compact('product', 'order'));
     }
 
     public function tracking(Request $request, int $id)
     {
-        if ($redirect = $this->guard($request)) return $redirect;
-        $order = $request->session()->get('order_' . $id);
+        if ($redirect = $this->guard($request)) {
+            return $redirect;
+        }
+        $order = $request->session()->get('order_'.$id);
         abort_unless($order, 404, 'Pesanan belum tersedia.');
         $product = $this->getProduct($request, $id);
 
@@ -473,65 +515,186 @@ class MarketplaceController extends Controller
 
     public function received(Request $request, int $id)
     {
-        if ($redirect = $this->guard($request)) return $redirect;
-        abort_unless($request->session()->get('role') === 'buyer', 403);
-        abort_unless($request->session()->has('order_' . $id), 404);
-        $request->session()->put('received_' . $id, true);
+        if ($redirect = $this->guard($request)) {
+            return $redirect;
+        }
+        abort_unless($request->session()->has('order_'.$id), 404);
+        $request->session()->put('received_'.$id, true);
+
         return back()->with('success', 'Pesanan ditandai sudah diterima.');
     }
 
     public function profile(Request $request)
     {
-        if ($redirect = $this->guard($request)) return $redirect;
-        return view('profil');
+        if ($redirect = $this->guard($request)) {
+            return $redirect;
+        }
+
+        $myProducts = Auth::check()
+            ? Product::with('images')
+                ->where('seller_id', Auth::id())
+                ->latest('prod_id')
+                ->get()
+            : collect();
+
+        return view('profil', compact('myProducts'));
+    }
+
+    public function showMyProduct(Product $product)
+    {
+        abort_unless((int) $product->seller_id === (int) Auth::id(), 403);
+
+        $product->load(['images', 'seller']);
+
+        return view('produk.my-show', compact('product'));
+    }
+
+    public function editProduct(Product $product)
+    {
+        abort_unless((int) $product->seller_id === (int) Auth::id(), 403);
+        abort_if($product->sts_prod === 'sold', 403, 'Produk yang sudah terjual tidak dapat diedit.');
+
+        $product->load('images');
+
+        return view('produk.edit', compact('product'));
+    }
+
+    public function updateProduct(Request $request, Product $product)
+    {
+        abort_unless((int) $product->seller_id === (int) Auth::id(), 403);
+        abort_if($product->sts_prod === 'sold', 403, 'Produk yang sudah terjual tidak dapat diedit.');
+
+        $data = $request->validate([
+            'nama' => 'required|string|max:150',
+            'harga' => 'required|numeric|min:1',
+            'kondisi' => 'required|string|max:50',
+            'kategori' => 'required|string|max:100',
+            'deskripsi' => 'required|string|max:2000',
+            'opsi_nego' => 'nullable|boolean',
+            'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+        ]);
+
+        $product->update([
+            'nama' => $data['nama'],
+            'harga' => $data['harga'],
+            'kondisi' => $data['kondisi'],
+            'kategori' => $data['kategori'],
+            'deskripsi' => $data['deskripsi'],
+            'opsi_nego' => $request->boolean('opsi_nego'),
+            'sts_prod' => 'draft',
+        ]);
+
+        if ($request->hasFile('photo')) {
+            $file = $request->file('photo');
+            $filename = $file->hashName();
+            $file->move(public_path('uploads/produk'), $filename);
+            $photo = 'uploads/produk/'.$filename;
+
+            $firstImage = $product->images()->orderBy('urutan')->first();
+            if ($firstImage) {
+                $firstImage->update(['url_foto' => $photo]);
+            } else {
+                ProductImage::create([
+                    'prod_id' => $product->prod_id,
+                    'url_foto' => $photo,
+                    'urutan' => 1,
+                ]);
+            }
+        }
+
+        foreach (User::where('role', 'admin')->pluck('user_id') as $adminId) {
+            Notification::create([
+                'user_id' => $adminId,
+                'trans_id' => null,
+                'tipe_ntf' => 'system',
+                'judul' => 'Perubahan Produk Menunggu Moderasi',
+                'pesan' => "Produk \"{$product->nama}\" diperbarui oleh pemilik dan menunggu persetujuan ulang.",
+                'is_read' => false,
+            ]);
+        }
+
+        return redirect()->route('profile')->with('success', 'Perubahan produk telah disimpan dan menunggu persetujuan Admin.');
+    }
+
+    public function destroyProduct(Product $product)
+    {
+        abort_unless((int) $product->seller_id === (int) Auth::id(), 403);
+        abort_if($product->sts_prod === 'sold', 403, 'Produk yang sudah terjual tidak dapat dihapus.');
+
+        $product->delete();
+
+        return redirect()->route('profile')->with('success', 'Produk berhasil dihapus.');
     }
 
     public function updateProfile(Request $request)
     {
-        if ($redirect = $this->guard($request)) return $redirect;
+        if ($redirect = $this->guard($request)) {
+            return $redirect;
+        }
+
+        $dbUser = Auth::user();
 
         $data = $request->validate([
             'name' => 'required|string|max:100',
             'phone' => ['required', 'regex:/^[0-9+()\\- ]{8,20}$/'],
-            'email' => 'required|email|max:150',
+            'email' => 'required|email|max:150|unique:users,email,'.$dbUser->user_id.',user_id',
             'address' => 'required|string|max:500',
             'new_password' => 'nullable|string|min:6',
             'photo' => 'nullable|image|max:2048',
         ]);
 
-        $user = $this->currentUser($request);
-        foreach (['name', 'phone', 'email', 'address'] as $field) $user[$field] = $data[$field];
-        if (!empty($data['new_password'])) $user['password'] = Hash::make($data['new_password']);
-        if ($request->hasFile('photo')) $user['photo'] = $request->file('photo')->store('profile', 'public');
-
-        $request->session()->put('user', $user);
-        $accounts = $request->session()->get('demo_accounts', []);
-        foreach ($accounts as $key => $account) {
-            if ((int) $account['id'] === (int) $user['id']) $accounts[$key] = $user;
+        $photo = $dbUser->fto_profile;
+        if ($request->hasFile('photo')) {
+            if ($photo) {
+                Storage::disk('public')->delete($photo);
+            }
+            $photo = $request->file('photo')->store('profile', 'public');
         }
-        $request->session()->put('demo_accounts', $accounts);
+
+        $payload = [
+            'nama' => $data['name'],
+            'telp' => $data['phone'],
+            'email' => $data['email'],
+            'alamat' => $data['address'],
+            'fto_profile' => $photo,
+        ];
+
+        if (! empty($data['new_password'])) {
+            $payload['password'] = Hash::make($data['new_password']);
+        }
+
+        $dbUser->update($payload);
+
+        $request->session()->put('user', [
+            'id' => $dbUser->user_id,
+            'name' => $dbUser->nama,
+            'email' => $dbUser->email,
+            'phone' => $dbUser->telp,
+            'address' => $dbUser->alamat,
+            'photo' => $dbUser->fto_profile,
+        ]);
 
         return back()->with('success', 'Profil berhasil diperbarui.');
     }
 
     public function deleteAccount(Request $request)
     {
-        if ($redirect = $this->guard($request)) return $redirect;
+        if ($redirect = $this->guard($request)) {
+            return $redirect;
+        }
         $request->validate(['confirm_password' => 'required|string']);
 
-        $user = $this->currentUser($request);
-        if (!Hash::check($request->input('confirm_password'), $user['password'])) {
+        $dbUser = Auth::user();
+        if (! $dbUser || ! Hash::check($request->input('confirm_password'), $dbUser->password)) {
             return back()->withErrors(['confirm_password' => 'Password tidak cocok. Akun tidak dihapus.']);
         }
 
-        $accounts = $request->session()->get('demo_accounts', []);
-        foreach ($accounts as $key => $account) {
-            if ((int) $account['id'] === (int) $user['id']) unset($accounts[$key]);
-        }
-        $request->session()->put('demo_accounts', $accounts);
-        $request->session()->forget(['user', 'role']);
+        Auth::logout();
+        $dbUser->delete();
+        $request->session()->forget(['user']);
+        $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('register')->with('success', 'Akun demo dihapus dari session.');
+        return redirect()->route('register')->with('success', 'Akun berhasil dihapus.');
     }
 }

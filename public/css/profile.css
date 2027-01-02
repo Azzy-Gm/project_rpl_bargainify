@@ -1,1 +1,48 @@
-.profile-card{background:#fff;border:1px solid #eeeaf3;border-radius:18px;padding:30px;text-align:center}.profile-photo{width:94px;height:94px;border-radius:50%;object-fit:cover}.profile-initial{display:inline-grid;place-items:center;background:#eee7f8;color:#68449a;font:800 34px 'Plus Jakarta Sans',sans-serif}.profile-card h2{font:800 22px 'Plus Jakarta Sans',sans-serif;margin:13px 0 4px}.profile-card>p{color:#8b8498;margin:0}.profile-details{max-width:470px;margin:26px auto;display:grid;gap:15px;text-align:left}.profile-details div{padding:12px 14px;background:#faf9fc;border-radius:10px;display:flex;flex-direction:column;gap:5px}.profile-details small{font-size:11px}.profile-details b{font-size:13px;overflow-wrap:anywhere}.profile-actions{display:flex;justify-content:center;gap:10px}.profile-actions form{margin:0}.role-switch-form{text-align:center;margin-top:12px}@media(max-width:480px){.profile-card{padding:22px 16px}.profile-actions{flex-direction:column}.profile-actions .primary-btn,.profile-actions .outline-btn{width:100%}}
+.profile-card{background:#fff;border:1px solid #eeeaf3;border-radius:18px;padding:30px;text-align:center}
+.profile-photo{width:94px;height:94px;border-radius:50%;object-fit:cover}
+.profile-initial{display:inline-grid;place-items:center;background:#eee7f8;color:#68449a;font:800 34px 'Plus Jakarta Sans',sans-serif}
+.profile-card h2{font:800 22px 'Plus Jakarta Sans',sans-serif;margin:13px 0 4px}
+.profile-card>p{color:#8b8498;margin:0}
+.profile-details{max-width:470px;margin:26px auto;display:grid;gap:15px;text-align:left}
+.profile-details div{padding:12px 14px;background:#faf9fc;border-radius:10px;display:flex;flex-direction:column;gap:5px}
+.profile-details small{font-size:11px}
+.profile-details b{font-size:13px;overflow-wrap:anywhere}
+.profile-actions{display:flex;justify-content:center;gap:10px}
+.profile-actions form{margin:0}
+
+.my-products-section{margin-top:34px}
+.section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px}
+.section-heading h2{font:800 22px 'Plus Jakarta Sans',sans-serif;letter-spacing:-.5px;margin:2px 0 0}
+.section-heading .eyebrow{margin:0 0 4px}
+.btn-sm{min-height:38px;padding:0 16px;font-size:13px}
+.btn-xs{min-height:32px;padding:0 11px;font-size:12px;border-radius:8px}
+.my-products-empty{display:flex;flex-direction:column;align-items:center;gap:14px}
+.my-products-empty p{margin:0}
+.my-products-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.my-product-card{min-width:0;background:#fff;border:1px solid #eeebf3;border-radius:15px;overflow:hidden;display:flex;flex-direction:column;transition:transform .18s,box-shadow .18s}
+.my-product-card:hover{transform:translateY(-2px);box-shadow:0 12px 28px #30234412}
+.my-product-photo{height:150px;background:linear-gradient(135deg,#efedf4,#e6e1ed);display:grid;place-items:center;color:#9992a8;font-weight:700;position:relative;overflow:hidden}
+.status-badge{position:absolute;top:10px;right:10px;border-radius:30px;padding:5px 10px;font-size:10px;font-weight:800;letter-spacing:.5px}
+.status-draft{background:#fff4e5;color:#9a5b00}
+.status-active{background:#e9f7f0;color:#16714f}
+.status-rejected{background:#fff0f0;color:#a83242}
+.status-sold{background:#3a3548;color:#fff}
+.my-product-body{padding:14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.my-product-body strong{font:800 15px 'Plus Jakarta Sans',sans-serif;color:#302344}
+.my-product-body h3{font-size:13px;font-weight:700;margin:0;line-height:1.4;min-height:36px}
+.my-product-body small{font-size:11px;color:var(--muted)}
+.my-product-actions{display:flex;align-items:center;gap:6px;margin-top:auto;padding-top:10px;flex-wrap:wrap}
+.my-product-actions form{margin:0}
+.danger-outline-btn{display:inline-flex;justify-content:center;align-items:center;border:1px solid #f0cbd0;background:#fff;color:#c43d4d;font-weight:700}
+.danger-outline-btn:hover{background:#fff0f0}
+
+@media(max-width:720px){
+    .my-products-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+}
+@media(max-width:480px){
+    .profile-card{padding:22px 16px}
+    .profile-actions{flex-direction:column}
+    .profile-actions .primary-btn,.profile-actions .outline-btn{width:100%}
+    .section-heading{flex-direction:column;align-items:flex-start}
+    .my-products-grid{grid-template-columns:1fr}
+}

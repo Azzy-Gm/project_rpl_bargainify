@@ -23,7 +23,7 @@
                 @foreach([1,2,3] as $number)
                     <label class="qris-option">
                         <input type="radio" name="qris_choice" value="{{ $number }}" @checked($number === 1) required>
-                        <b>QRIS [Dummy] {{ $number }}</b>
+                        <b>QRIS {{ $number }}</b>
                         <div class="qris-image">
                             {{-- GANTI FILE QRIS: letakkan foto Anda di public/images/qris/qris-{{ $number }}.png --}}
                             <img src="{{ asset('images/qris/qris-'.$number.'.png') }}" alt="QRIS {{ $number }}" data-qris-img>

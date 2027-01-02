@@ -7,7 +7,6 @@
     <p class="muted">{{ $product['name'] }}</p>
     <div class="range-box">
         <small>Rentang harga dari seller</small>
-        {{-- GANTI RANGE HARGA DI app/Support/DummyData.php --}}
         <strong>Rp {{ number_format($product['min'], 0, ',', '.') }} – Rp {{ number_format($product['max'], 0, ',', '.') }}</strong>
     </div>
     @if(session('bid_waiting'))<div class="success">Menunggu persetujuan seller. Notifikasi penawaran telah dikirim.</div>@endif

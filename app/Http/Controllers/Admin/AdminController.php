@@ -11,6 +11,8 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class AdminController extends Controller
@@ -191,5 +193,102 @@ class AdminController extends Controller
 
         return redirect(route('admin.dashboard').'#userList')
             ->with('success', 'Akun pengguna berhasil dihapus.');
+    }
+
+    public function editProfile(): View
+    {
+        $this->authorizeAdmin();
+
+        $admin = Auth::user();
+
+        return view('admin.profile.edit', compact('admin'));
+    }
+
+    public function updateProfile(Request $request): RedirectResponse
+    {
+        $this->authorizeAdmin();
+
+        $admin = Auth::user();
+
+        $data = $request->validate([
+            'nama' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'email', 'max:150', 'unique:users,email,'.$admin->user_id.',user_id'],
+            'telp' => ['required', 'string', 'max:20'],
+            'alamat' => ['required', 'string', 'max:1000'],
+            'fto_profile' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'password' => ['nullable', 'string', 'min:6', 'confirmed'],
+        ]);
+
+        $photoPath = $admin->fto_profile;
+        if ($request->hasFile('fto_profile')) {
+            if ($photoPath) {
+                Storage::disk('public')->delete($photoPath);
+            }
+            $photoPath = $request->file('fto_profile')->store('profile', 'public');
+        }
+
+        $payload = [
+            'nama' => $data['nama'],
+            'email' => $data['email'],
+            'telp' => $data['telp'],
+            'alamat' => $data['alamat'],
+            'fto_profile' => $photoPath,
+        ];
+
+        if (! empty($data['password'])) {
+            $payload['password'] = Hash::make($data['password']);
+        }
+
+        $admin->update($payload);
+
+        return back()->with('success', 'Profil admin berhasil diperbarui.');
+    }
+
+    public function notifications(): View
+    {
+        $this->authorizeAdmin();
+
+        $notifications = Notification::query()
+            ->where('user_id', Auth::id())
+            ->orderByDesc('created_at')
+            ->orderByDesc('ntf_id')
+            ->paginate(15);
+
+        $unreadCount = Notification::query()
+            ->where('user_id', Auth::id())
+            ->where('is_read', false)
+            ->count();
+
+        return view('admin.notifications.index', compact('notifications', 'unreadCount'));
+    }
+
+    public function readNotification(int $id): RedirectResponse
+    {
+        $this->authorizeAdmin();
+
+        $notification = Notification::query()
+            ->where('ntf_id', $id)
+            ->where('user_id', Auth::id())
+            ->firstOrFail();
+
+        $notification->update(['is_read' => true]);
+
+        if ($notification->trans_id) {
+            return redirect()->route('admin.transactions.show', $notification->trans_id);
+        }
+
+        return back()->with('success', 'Notifikasi ditandai sudah dibaca.');
+    }
+
+    public function readAllNotifications(): RedirectResponse
+    {
+        $this->authorizeAdmin();
+
+        Notification::query()
+            ->where('user_id', Auth::id())
+            ->where('is_read', false)
+            ->update(['is_read' => true]);
+
+        return back()->with('success', 'Semua notifikasi ditandai sudah dibaca.');
     }
 }

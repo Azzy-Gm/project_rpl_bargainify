@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
-use App\Support\DummyData;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -52,8 +51,6 @@ class AuthController extends Controller
             'address' => $user->alamat,
             'photo' => $user->fto_profile,
         ]);
-        $request->session()->put('role', $request->session()->get('role', 'buyer'));
-        DummyData::seedSession($request->session());
 
         return redirect()->intended(route('home'));
     }
@@ -98,7 +95,7 @@ class AuthController extends Controller
     public function logout(Request $request): RedirectResponse
     {
         Auth::logout();
-        $request->session()->forget(['user', 'role']);
+        $request->session()->forget(['user']);
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 

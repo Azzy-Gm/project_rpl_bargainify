@@ -6,7 +6,7 @@
     @if(session('success'))<div class="success">{{ session('success') }}</div>@endif
     <section class="tracking-card">
         <h2>Informasi Pengiriman</h2>
-        <div class="courier-row"><div><small>Ekspedisi</small><b>[Dummy] Ekspedisi</b></div><div><small>Nomor Resi</small><b>[Dummy] RESI-000000</b></div></div>
+        <div class="courier-row"><div><small>Ekspedisi</small><b>{{ $order['courier'] ?? '-' }}</b></div><div><small>Nomor Resi</small><b>{{ $order['receipt'] ?? '-' }}</b></div></div>
         <div class="timeline">
             @foreach($timeline as $step)
                 <div class="timeline-step"><i></i><div><b>{{ $step['title'] }}</b><small>{{ $step['date'] }}</small></div></div>
@@ -21,13 +21,11 @@
         <h2>Produk dan Toko</h2>
         <div class="shipping-product"><div class="summary-photo">@include('partials.product-image', ['product' => $product])</div><div><b>{{ $product['name'] }}</b><small>{{ $product['seller'] }}</small><strong>Rp {{ number_format($order['price'], 0, ',', '.') }}</strong></div></div>
     </section>
-    @if(session('role') === 'buyer')
-        @if(session('received_'.$product['id']))
-            <div class="success">Pesanan telah Anda tandai diterima.</div>
-        @else
-            <form method="POST" action="{{ route('shipping.received', $product['id']) }}">@csrf<button class="primary-btn block-btn" type="submit">Pesanan Diterima</button></form>
-            @include('partials.cancel-order', ['id' => $product['id']])
-        @endif
+    @if(session('received_'.$product['id']))
+        <div class="success">Pesanan telah Anda tandai diterima.</div>
+    @else
+        <form method="POST" action="{{ route('shipping.received', $product['id']) }}">@csrf<button class="primary-btn block-btn" type="submit">Pesanan Diterima</button></form>
+        @include('partials.cancel-order', ['id' => $product['id']])
     @endif
 </div>
 @endsection
